@@ -1,22 +1,35 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import {
+  int,
+  mysqlEnum,
+  mysqlTable,
+  text,
+  timestamp,
+  varchar,
+  float,
+  boolean,
+  json,
+} from "drizzle-orm/mysql-core";
 
-/**
- * Core user table backing auth flow.
- * Extend this file with additional tables as your product grows.
- * Columns use camelCase to match both database fields and generated types.
- */
 export const users = mysqlTable("users", {
-  /**
-   * Surrogate primary key. Auto-incremented numeric value managed by the database.
-   * Use this for relations between tables.
-   */
   id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
   loginMethod: varchar("loginMethod", { length: 64 }),
   role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
+  // Profile fields
+  avatarEmoji: varchar("avatarEmoji", { length: 16 }).default("🏃"),
+  avatarColor: varchar("avatarColor", { length: 16 }).default("#06b6d4"),
+  height: float("height"), // cm
+  weight: float("weight"), // kg
+  currentPace: varchar("currentPace", { length: 16 }), // mm:ss/km
+  maxDistance: float("maxDistance"), // km
+  // Onboarding
+  onboardingCompleted: boolean("onboardingCompleted").default(false),
+  trainingLevel: mysqlEnum("trainingLevel", ["beginner", "intermediate", "advanced"]),
+  targetRaceId: int("targetRaceId"),
+  targetFinishTime: varchar("targetFinishTime", { length: 16 }), // hh:mm:ss
+  weeklyGoalKm: float("weeklyGoalKm"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
@@ -25,4 +38,76 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+// Races / Marathons
+export const races = mysqlTable("races", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  name: varchar("name", { length: 256 }).notNull(),
+  raceDate: timestamp("raceDate").notNull(),
+  distance: float("distance").notNull(), // km (5, 10, 21.0975, 42.195, etc.)
+  location: varchar("location", { length: 256 }),
+  targetTime: varchar("targetTime", { length: 16 }), // hh:mm:ss
+  isParticipating: boolean("isParticipating").default(true),
+  actualTime: varchar("actualTime", { length: 16 }),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Race = typeof races.$inferSelect;
+export type InsertRace = typeof races.$inferInsert;
+
+// Workouts
+export const workouts = mysqlTable("workouts", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  workoutType: mysqlEnum("workoutType", [
+    "running",
+    "cycling",
+    "swimming",
+    "strength",
+    "yoga",
+    "walking",
+    "other",
+  ]).notNull(),
+  workoutDate: timestamp("workoutDate").notNull(),
+  distanceKm: float("distanceKm"),
+  durationMin: float("durationMin").notNull(),
+  avgPace: varchar("avgPace", { length: 16 }), // mm:ss/km
+  avgHeartRate: int("avgHeartRate"),
+  calories: int("calories"),
+  elevationGain: float("elevationGain"), // meters
+  notes: text("notes"),
+  isPublic: boolean("isPublic").default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Workout = typeof workouts.$inferSelect;
+export type InsertWorkout = typeof workouts.$inferInsert;
+
+// Training Plans
+export const trainingPlans = mysqlTable("trainingPlans", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  title: varchar("title", { length: 256 }).notNull(),
+  raceId: int("raceId"),
+  planData: json("planData").notNull(), // Array of weekly plan objects
+  startDate: timestamp("startDate").notNull(),
+  endDate: timestamp("endDate").notNull(),
+  isActive: boolean("isActive").default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type TrainingPlan = typeof trainingPlans.$inferSelect;
+export type InsertTrainingPlan = typeof trainingPlans.$inferInsert;
+
+// AI Coach Chat Messages
+export const chatMessages = mysqlTable("chatMessages", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  role: mysqlEnum("role", ["user", "assistant"]).notNull(),
+  content: text("content").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type ChatMessage = typeof chatMessages.$inferSelect;
+export type InsertChatMessage = typeof chatMessages.$inferInsert;
