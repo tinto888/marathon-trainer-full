@@ -5,13 +5,7 @@ import { Label } from "@/components/ui/label";
 import { trpc } from "@/lib/trpc";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-
-const EMOJIS = ["🏃", "🏅", "🔥", "⚡", "💪", "🎯", "🦅", "🐆", "🌟", "🚀", "🏋️", "🧘", "🚴", "🏊", "🎽"];
-const COLORS = [
-  "#06b6d4", "#ec4899", "#10b981", "#f59e0b",
-  "#8b5cf6", "#ef4444", "#3b82f6", "#84cc16",
-  "#f97316", "#14b8a6",
-];
+import { AvatarPicker, AvatarDisplay } from "@/components/AvatarPicker";
 
 const LEVELS = [
   { value: "beginner", label: "초급", desc: "주 1-2회" },
@@ -32,7 +26,7 @@ export default function Profile() {
   });
 
   const meTyped = me as {
-    avatarEmoji?: string; avatarColor?: string;
+    avatarEmoji?: string; avatarColor?: string; avatarImageUrl?: string;
     height?: number; weight?: number; currentPace?: string;
     maxDistance?: number; trainingLevel?: string;
     targetFinishTime?: string; weeklyGoalKm?: number;
@@ -40,6 +34,7 @@ export default function Profile() {
 
   const [emoji, setEmoji] = useState("🏃");
   const [color, setColor] = useState("#06b6d4");
+  const [avatarImageUrl, setAvatarImageUrl] = useState("");
   const [height, setHeight] = useState("");
   const [weight, setWeight] = useState("");
   const [currentPace, setCurrentPace] = useState("");
@@ -52,6 +47,7 @@ export default function Profile() {
     if (meTyped) {
       setEmoji(meTyped.avatarEmoji || "🏃");
       setColor(meTyped.avatarColor || "#06b6d4");
+      setAvatarImageUrl(meTyped.avatarImageUrl || "");
       setHeight(meTyped.height?.toString() || "");
       setWeight(meTyped.weight?.toString() || "");
       setCurrentPace(meTyped.currentPace || "");
@@ -66,6 +62,7 @@ export default function Profile() {
     updateProfile.mutate({
       avatarEmoji: emoji,
       avatarColor: color,
+      avatarImageUrl: avatarImageUrl || undefined,
       height: height ? parseFloat(height) : undefined,
       weight: weight ? parseFloat(weight) : undefined,
       currentPace: currentPace || undefined,
@@ -90,10 +87,12 @@ export default function Profile() {
       <div className="blueprint-card p-6 mb-6">
         <div className="mono-label mb-4">아이디 아이콘</div>
         <div className="flex items-center gap-6 mb-6">
-          <div className="w-20 h-20 rounded-full flex items-center justify-center text-4xl border-4 shrink-0"
-            style={{ backgroundColor: color + "22", borderColor: color }}>
-            {emoji}
-          </div>
+          <AvatarDisplay
+            avatarImageUrl={avatarImageUrl}
+            avatarEmoji={emoji}
+            avatarColor={color}
+            size="xl"
+          />
           <div>
             <div className="font-bold text-lg">{user?.name || "선수"}</div>
             <div className="text-sm text-muted-foreground">{user?.email}</div>
@@ -101,30 +100,14 @@ export default function Profile() {
           </div>
         </div>
 
-        <div className="mb-4">
-          <Label className="mono-label mb-2 block">이모지</Label>
-          <div className="grid grid-cols-5 gap-2">
-            {EMOJIS.map((e) => (
-              <button key={e}
-                onClick={() => setEmoji(e)}
-                className={`text-xl p-2 rounded-lg border-2 transition-all ${emoji === e ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"}`}>
-                {e}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <Label className="mono-label mb-2 block">색상</Label>
-          <div className="flex gap-2 flex-wrap">
-            {COLORS.map((c) => (
-              <button key={c}
-                onClick={() => setColor(c)}
-                className={`w-9 h-9 rounded-full border-4 transition-all ${color === c ? "border-foreground scale-110" : "border-transparent"}`}
-                style={{ backgroundColor: c }} />
-            ))}
-          </div>
-        </div>
+        <AvatarPicker
+          currentImageUrl={avatarImageUrl}
+          currentEmoji={emoji}
+          currentColor={color}
+          onImageChange={setAvatarImageUrl}
+          onEmojiChange={setEmoji}
+          onColorChange={setColor}
+        />
       </div>
 
       {/* Body info */}

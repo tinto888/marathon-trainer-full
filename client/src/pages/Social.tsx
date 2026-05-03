@@ -132,9 +132,13 @@ export default function Social() {
                   <div className="w-8 text-center font-black text-sm" style={{ color: idx < 3 ? "var(--cyan)" : "var(--muted-foreground)" }}>
                     {medal || `#${idx + 1}`}
                   </div>
-                  <div className="w-9 h-9 rounded-full flex items-center justify-center text-lg border-2 shrink-0"
+                  <div className="w-9 h-9 rounded-full flex items-center justify-center text-lg border-2 shrink-0 overflow-hidden"
                     style={{ backgroundColor: (entry.avatarColor || "#06b6d4") + "22", borderColor: entry.avatarColor || "#06b6d4" }}>
-                    {entry.avatarEmoji || "🏃"}
+                    {(entry as { avatarImageUrl?: string }).avatarImageUrl ? (
+                      <img src={(entry as { avatarImageUrl?: string }).avatarImageUrl} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      entry.avatarEmoji || "🏃"
+                    )}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold text-sm truncate">
@@ -169,9 +173,13 @@ export default function Social() {
           <div className="space-y-3">
             {publicWorkouts.slice(0, 15).map((w) => (
               <div key={w.id} className="flex items-center gap-3 py-2 border-b border-border/50 last:border-0">
-                <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm border-2 shrink-0"
+                <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm border-2 shrink-0 overflow-hidden"
                   style={{ backgroundColor: (w.avatarColor || "#06b6d4") + "22", borderColor: w.avatarColor || "#06b6d4" }}>
-                  {w.avatarEmoji || "🏃"}
+                  {(w as { avatarImageUrl?: string }).avatarImageUrl ? (
+                    <img src={(w as { avatarImageUrl?: string }).avatarImageUrl} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    w.avatarEmoji || "🏃"
+                  )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium truncate">{w.userName || "익명"}</div>

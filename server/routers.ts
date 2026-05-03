@@ -6,6 +6,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { invokeLLM } from "./_core/llm";
+import { storagePut } from "./storage";
 import {
   clearChatHistory,
   createRace,
@@ -36,6 +37,7 @@ const profileRouter = router({
         name: z.string().optional(),
         avatarEmoji: z.string().optional(),
         avatarColor: z.string().optional(),
+        avatarImageUrl: z.string().optional(),
         height: z.number().optional(),
         weight: z.number().optional(),
         currentPace: z.string().optional(),
@@ -50,6 +52,27 @@ const profileRouter = router({
     .mutation(async ({ ctx, input }) => {
       await updateUserProfile(ctx.user.id, input);
       return { success: true };
+    }),
+});
+
+// ── Avatar Upload Router ──────────────────────────────────────────────────
+const avatarRouter = router({
+  upload: protectedProcedure
+    .input(z.object({
+      dataUrl: z.string().min(1),
+      mimeType: z.string().default("image/jpeg"),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const base64Match = input.dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+      if (!base64Match) throw new Error("Invalid data URL");
+      const mimeType = base64Match[1];
+      const base64Data = base64Match[2];
+      const buffer = Buffer.from(base64Data, "base64");
+      const ext = mimeType.includes("png") ? "png" : "jpg";
+      const key = `avatars/user_${ctx.user.id}_${Date.now()}.${ext}`;
+      const { url } = await storagePut(key, buffer, mimeType);
+      await updateUserProfile(ctx.user.id, { avatarImageUrl: url });
+      return { url };
     }),
 });
 
@@ -411,6 +434,7 @@ export const appRouter = router({
     }),
   }),
   profile: profileRouter,
+  avatar: avatarRouter,
   race: raceRouter,
   workout: workoutRouter,
   social: socialRouter,

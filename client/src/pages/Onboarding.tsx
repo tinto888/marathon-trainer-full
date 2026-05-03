@@ -6,12 +6,7 @@ import { trpc } from "@/lib/trpc";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
-
-const EMOJIS = ["🏃", "🏅", "🔥", "⚡", "💪", "🎯", "🦅", "🐆", "🌟", "🚀"];
-const COLORS = [
-  "#06b6d4", "#ec4899", "#10b981", "#f59e0b",
-  "#8b5cf6", "#ef4444", "#3b82f6", "#84cc16",
-];
+import { AvatarPicker } from "@/components/AvatarPicker";
 
 const LEVELS = [
   { value: "beginner", label: "초급", desc: "주 1-2회, 5km 이하" },
@@ -34,6 +29,7 @@ export default function Onboarding() {
   // Step 1: Avatar
   const [emoji, setEmoji] = useState("🏃");
   const [color, setColor] = useState("#06b6d4");
+  const [avatarImageUrl, setAvatarImageUrl] = useState("");
 
   // Step 2: Body info
   const [height, setHeight] = useState("");
@@ -69,6 +65,7 @@ export default function Onboarding() {
       await updateProfile.mutateAsync({
         avatarEmoji: emoji,
         avatarColor: color,
+        avatarImageUrl: avatarImageUrl || undefined,
         height: height ? parseFloat(height) : undefined,
         weight: weight ? parseFloat(weight) : undefined,
         currentPace: currentPace || undefined,
@@ -111,41 +108,20 @@ export default function Onboarding() {
             <div>
               <div className="mono-label mb-2">STEP 01 / 03</div>
               <h2 className="text-2xl font-black mb-1">아이디 아이콘 설정</h2>
-              <p className="text-muted-foreground text-sm mb-8">나를 표현할 이모지와 색상을 선택하세요.</p>
+              <p className="text-muted-foreground text-sm mb-6">
+                유명 마라토너 캐릭터를 선택하거나 본인 사진을 업로드하세요.
+              </p>
 
-              <div className="flex justify-center mb-8">
-                <div className="w-24 h-24 rounded-full flex items-center justify-center text-5xl border-4"
-                  style={{ backgroundColor: color + "22", borderColor: color }}>
-                  {emoji}
-                </div>
-              </div>
+              <AvatarPicker
+                currentImageUrl={avatarImageUrl}
+                currentEmoji={emoji}
+                currentColor={color}
+                onImageChange={setAvatarImageUrl}
+                onEmojiChange={setEmoji}
+                onColorChange={setColor}
+              />
 
-              <div className="mb-6">
-                <Label className="mono-label mb-3 block">이모지 선택</Label>
-                <div className="grid grid-cols-5 gap-2">
-                  {EMOJIS.map((e) => (
-                    <button key={e}
-                      onClick={() => setEmoji(e)}
-                      className={`text-2xl p-3 rounded-lg border-2 transition-all ${emoji === e ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"}`}>
-                      {e}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="mb-8">
-                <Label className="mono-label mb-3 block">색상 선택</Label>
-                <div className="flex gap-2 flex-wrap">
-                  {COLORS.map((c) => (
-                    <button key={c}
-                      onClick={() => setColor(c)}
-                      className={`w-10 h-10 rounded-full border-4 transition-all ${color === c ? "border-foreground scale-110" : "border-transparent"}`}
-                      style={{ backgroundColor: c }} />
-                  ))}
-                </div>
-              </div>
-
-              <Button className="w-full" onClick={() => setStep(2)}>다음 →</Button>
+              <Button className="w-full mt-6" onClick={() => setStep(2)}>다음 →</Button>
             </div>
           )}
 

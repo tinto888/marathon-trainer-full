@@ -90,6 +90,7 @@ export async function getAllUsersPublic() {
       name: users.name,
       avatarEmoji: users.avatarEmoji,
       avatarColor: users.avatarColor,
+      avatarImageUrl: users.avatarImageUrl,
       trainingLevel: users.trainingLevel,
     })
     .from(users);
@@ -181,6 +182,7 @@ export async function getPublicWorkoutsRecent(limit = 100) {
       userName: users.name,
       avatarEmoji: users.avatarEmoji,
       avatarColor: users.avatarColor,
+      avatarImageUrl: users.avatarImageUrl,
     })
     .from(workouts)
     .innerJoin(users, eq(workouts.userId, users.id))
@@ -225,6 +227,7 @@ export async function getLeaderboard(from: Date, to: Date) {
       userName: users.name,
       avatarEmoji: users.avatarEmoji,
       avatarColor: users.avatarColor,
+      avatarImageUrl: users.avatarImageUrl,
       totalDistance: sql<number>`COALESCE(SUM(${workouts.distanceKm}), 0)`,
       totalDuration: sql<number>`COALESCE(SUM(${workouts.durationMin}), 0)`,
       workoutCount: sql<number>`COUNT(*)`,

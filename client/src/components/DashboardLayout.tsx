@@ -1,5 +1,5 @@
 import { useAuth } from "@/_core/hooks/useAuth";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -126,6 +126,7 @@ function DashboardLayoutContent({
 
   const avatarEmoji = (me as { avatarEmoji?: string })?.avatarEmoji || "🏃";
   const avatarColor = (me as { avatarColor?: string })?.avatarColor || "#06b6d4";
+  const avatarImageUrl = (me as { avatarImageUrl?: string })?.avatarImageUrl || "";
 
   useEffect(() => {
     if (isCollapsed) setIsResizing(false);
@@ -203,6 +204,9 @@ function DashboardLayoutContent({
               <DropdownMenuTrigger asChild>
                 <button className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-sidebar-accent transition-colors w-full text-left focus:outline-none">
                   <Avatar className="h-8 w-8 shrink-0 border-2" style={{ borderColor: avatarColor }}>
+                    {avatarImageUrl ? (
+                      <AvatarImage src={avatarImageUrl} alt="avatar" className="object-cover" />
+                    ) : null}
                     <AvatarFallback style={{ backgroundColor: avatarColor + "22", fontSize: "1rem" }}>
                       {avatarEmoji}
                     </AvatarFallback>

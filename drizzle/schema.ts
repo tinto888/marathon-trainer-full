@@ -20,6 +20,7 @@ export const users = mysqlTable("users", {
   // Profile fields
   avatarEmoji: varchar("avatarEmoji", { length: 16 }).default("🏃"),
   avatarColor: varchar("avatarColor", { length: 16 }).default("#06b6d4"),
+  avatarImageUrl: text("avatarImageUrl"), // uploaded photo or preset character URL
   height: float("height"), // cm
   weight: float("weight"), // kg
   currentPace: varchar("currentPace", { length: 16 }), // mm:ss/km

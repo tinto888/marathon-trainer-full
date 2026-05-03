@@ -54,7 +54,7 @@ export default function AICoach() {
     }
   };
 
-  const me = user as { avatarEmoji?: string; avatarColor?: string } | null;
+  const me = user as { avatarEmoji?: string; avatarColor?: string; avatarImageUrl?: string } | null;
 
   return (
     <div className="max-w-3xl mx-auto flex flex-col h-[calc(100vh-120px)]">
@@ -105,6 +105,8 @@ export default function AICoach() {
                     } : {}}>
                     {msg.role === "assistant" ? (
                       <Bot className="w-4 h-4 text-primary" />
+                    ) : me?.avatarImageUrl ? (
+                      <img src={me.avatarImageUrl} alt="" className="w-full h-full object-cover rounded-full" />
                     ) : (
                       <span className="text-sm">{me?.avatarEmoji || "🏃"}</span>
                     )}
