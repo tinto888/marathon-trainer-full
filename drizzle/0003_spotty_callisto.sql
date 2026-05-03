@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `avatarCharacterId` varchar(32);

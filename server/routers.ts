@@ -38,6 +38,7 @@ const profileRouter = router({
         avatarEmoji: z.string().optional(),
         avatarColor: z.string().optional(),
         avatarImageUrl: z.string().optional(),
+        avatarCharacterId: z.string().optional(),
         height: z.number().optional(),
         weight: z.number().optional(),
         currentPace: z.string().optional(),

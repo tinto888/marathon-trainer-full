@@ -30,6 +30,7 @@ export default function Onboarding() {
   const [emoji, setEmoji] = useState("🏃");
   const [color, setColor] = useState("#06b6d4");
   const [avatarImageUrl, setAvatarImageUrl] = useState("");
+  const [avatarCharacterId, setAvatarCharacterId] = useState("");
 
   // Step 2: Body info
   const [height, setHeight] = useState("");
@@ -66,6 +67,7 @@ export default function Onboarding() {
         avatarEmoji: emoji,
         avatarColor: color,
         avatarImageUrl: avatarImageUrl || undefined,
+        avatarCharacterId: avatarCharacterId || undefined,
         height: height ? parseFloat(height) : undefined,
         weight: weight ? parseFloat(weight) : undefined,
         currentPace: currentPace || undefined,
@@ -109,14 +111,16 @@ export default function Onboarding() {
               <div className="mono-label mb-2">STEP 01 / 03</div>
               <h2 className="text-2xl font-black mb-1">아이디 아이콘 설정</h2>
               <p className="text-muted-foreground text-sm mb-6">
-                유명 마라토너 캐릭터를 선택하거나 본인 사진을 업로드하세요.
+                십이지신 동물 캐릭터를 선택하거나 본인 사진을 업로드하세요.
               </p>
 
               <AvatarPicker
                 currentImageUrl={avatarImageUrl}
+                currentCharacterId={avatarCharacterId}
                 currentEmoji={emoji}
                 currentColor={color}
                 onImageChange={setAvatarImageUrl}
+                onCharacterChange={setAvatarCharacterId}
                 onEmojiChange={setEmoji}
                 onColorChange={setColor}
               />

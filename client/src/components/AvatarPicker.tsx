@@ -1,140 +1,107 @@
 /**
  * AvatarPicker — 두 가지 아이콘 선택 방식
- * 1. 유명 마라토너 캐릭터 선택 (AI 생성 이미지)
+ * 1. 십이지신 동물 캐릭터 선택 (AI 생성 이미지)
  * 2. 본인 사진 업로드
  */
 import React, { useRef, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Upload, User, Star } from "lucide-react";
+import { Upload, User, Sparkles } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
-// ── 유명 마라토너 캐릭터 데이터 ─────────────────────────────────────────────
-export const RUNNER_CHARACTERS = [
-  {
-    id: "kipchoge",
-    name: "엘리우드 킵초게",
-    country: "🇰🇪 케냐",
-    title: "서브2 마라토너",
-    url: "https://d2xsxph8kpxj0f.cloudfront.net/310519663593695292/gchDMVCyzJ6MGoxKheLa2z/kipchoge-Tw8D5kMe7gDeLovrqsfiv8.webp",
-  },
-  {
-    id: "gebrselassie",
-    name: "하일레 게브르셀라시에",
-    country: "🇪🇹 에티오피아",
-    title: "2시간 3분대 전설",
-    url: "https://d2xsxph8kpxj0f.cloudfront.net/310519663593695292/gchDMVCyzJ6MGoxKheLa2z/gebrselassie-H5Tn9eAMdrCoSE4hwxZZoj.webp",
-  },
-  {
-    id: "radcliffe",
-    name: "파울라 래드클리프",
-    country: "🇬🇧 영국",
-    title: "여자 세계기록 보유",
-    url: "https://d2xsxph8kpxj0f.cloudfront.net/310519663593695292/gchDMVCyzJ6MGoxKheLa2z/radcliffe-NtNnTxkaUob7mKP4Tb5fMN.webp",
-  },
-  {
-    id: "hwang_young_cho",
-    name: "황영조",
-    country: "🇰🇷 한국",
-    title: "바르셀로나 올림픽 금메달",
-    url: "https://d2xsxph8kpxj0f.cloudfront.net/310519663593695292/gchDMVCyzJ6MGoxKheLa2z/hwang_young_cho-feVdT3NeLAj64WmGnDu6Ak.webp",
-  },
-  {
-    id: "lee_bong_ju",
-    name: "이봉주",
-    country: "🇰🇷 한국",
-    title: "아시아 마라톤 영웅",
-    url: "https://d2xsxph8kpxj0f.cloudfront.net/310519663593695292/gchDMVCyzJ6MGoxKheLa2z/lee_bong_ju-Vvb4Y6PpdjAFUREapG34pf.webp",
-  },
-  {
-    id: "kosgei",
-    name: "브리지드 코스게이",
-    country: "🇰🇪 케냐",
-    title: "여자 세계기록 경신",
-    url: "https://d2xsxph8kpxj0f.cloudfront.net/310519663593695292/gchDMVCyzJ6MGoxKheLa2z/kosgei-dr8oj82LWFRo6rdadSf3Uu.webp",
-  },
-  {
-    id: "keitany",
-    name: "메리 케이타니",
-    country: "🇰🇪 케냐",
-    title: "런던·뉴욕 마라톤 챔피언",
-    url: "https://d2xsxph8kpxj0f.cloudfront.net/310519663593695292/gchDMVCyzJ6MGoxKheLa2z/keitany-9bLZEdLHk2AhrWZtoZEHL3.webp",
-  },
-  {
-    id: "ndereba",
-    name: "캐서린 은데레바",
-    country: "🇰🇪 케냐",
-    title: "4회 보스턴 마라톤 우승",
-    url: "https://d2xsxph8kpxj0f.cloudfront.net/310519663593695292/gchDMVCyzJ6MGoxKheLa2z/ndereba-niqoGq3zSMp7G7rtzZsE8p.webp",
-  },
-  {
-    id: "kimetto",
-    name: "데니스 키메토",
-    country: "🇰🇪 케냐",
-    title: "베를린 세계기록 수립",
-    url: "https://d2xsxph8kpxj0f.cloudfront.net/310519663593695292/gchDMVCyzJ6MGoxKheLa2z/kimetto-fDFwLqwbU7arnbcyEzXs89.webp",
-  },
-  {
-    id: "desisa",
-    name: "레미 데시사",
-    country: "🇪🇹 에티오피아",
-    title: "보스턴·뉴욕 챔피언",
-    url: "https://d2xsxph8kpxj0f.cloudfront.net/310519663593695292/gchDMVCyzJ6MGoxKheLa2z/desisa-fnHaFWuDMvjJLNAzMHTes9.webp",
-  },
-  {
-    id: "cherono",
-    name: "로렌스 체로노",
-    country: "🇰🇪 케냐",
-    title: "보스턴 마라톤 챔피언",
-    url: "https://d2xsxph8kpxj0f.cloudfront.net/310519663593695292/gchDMVCyzJ6MGoxKheLa2z/cherono-WmwTFnFJXDZGHWp8SsXSp2.webp",
-  },
-  {
-    id: "soh_yun",
-    name: "소 유리",
-    country: "🇯🇵 일본",
-    title: "일본 여자 마라톤 스타",
-    url: "https://d2xsxph8kpxj0f.cloudfront.net/310519663593695292/gchDMVCyzJ6MGoxKheLa2z/soh_yun-2apjSj3LDoJhWJDkLCgbxt.webp",
-  },
+// ── 동물 캐릭터 데이터 (십이지신 12 + 귀여운 동물 6 = 총 18마리) ─────────────
+export const ZODIAC_CHARACTERS = [
+  // 십이지신
+  { id: "rat",     name: "쥐",    emoji: "🐭", description: "윙크하는 쥐",      url: "/manus-storage/rat_e8df0264.png",     color: "#a78bfa" },
+  { id: "ox",      name: "소",    emoji: "🐮", description: "졸고 있는 소",     url: "/manus-storage/ox_c169347b.png",      color: "#60a5fa" },
+  { id: "tiger",   name: "호랑이", emoji: "🐯", description: "포효하는 호랑이",  url: "/manus-storage/tiger_60ceb5fb.png",   color: "#fb923c" },
+  { id: "rabbit",  name: "토끼",  emoji: "🐰", description: "손 흔드는 토끼",   url: "/manus-storage/rabbit_df357727.png",  color: "#34d399" },
+  { id: "dragon",  name: "용",    emoji: "🐲", description: "불 뿜는 용",       url: "/manus-storage/dragon_481cf86c.png",  color: "#4ade80" },
+  { id: "snake",   name: "뱀",    emoji: "🐍", description: "혀 내미는 뱀",     url: "/manus-storage/snake_a84fb897.png",   color: "#22d3ee" },
+  { id: "horse",   name: "말",    emoji: "🐴", description: "달리는 말",        url: "/manus-storage/horse_effaa172.png",   color: "#c084fc" },
+  { id: "goat",    name: "양",    emoji: "🐑", description: "꽃 든 양",         url: "/manus-storage/goat_741f76eb.png",    color: "#facc15" },
+  { id: "monkey",  name: "원숭이", emoji: "🐵", description: "바나나 든 원숭이", url: "/manus-storage/monkey_ab24b54e.png",  color: "#f87171" },
+  { id: "rooster", name: "닭",    emoji: "🐓", description: "날개 짓하는 닭",   url: "/manus-storage/rooster_28303777.png", color: "#fbbf24" },
+  { id: "dog",     name: "개",    emoji: "🐶", description: "꼬리 흔드는 개",   url: "/manus-storage/dog_1672f0c4.png",     color: "#38bdf8" },
+  { id: "pig",     name: "돼지",  emoji: "🐷", description: "먹고 있는 돼지",   url: "/manus-storage/pig_67767441.png",     color: "#f472b6" },
+  // 추가 귀여운 동물
+  { id: "koala",   name: "코알라", emoji: "🐨", description: "유칼립투스 코알라", url: "/manus-storage/koala_f11caa15.png",   color: "#94a3b8" },
+  { id: "panda",   name: "팬더",  emoji: "🐼", description: "대나무 먹는 팬더",  url: "/manus-storage/panda_9d2e47b4.png",   color: "#6b7280" },
+  { id: "penguin", name: "펭귄",  emoji: "🐧", description: "스카프 두른 펭귄",  url: "/manus-storage/penguin_df976fdd.png", color: "#3b82f6" },
+  { id: "fox",     name: "여우",  emoji: "🦊", description: "윙크하는 여우",    url: "/manus-storage/fox_4b9a6bf6.png",     color: "#f97316" },
+  { id: "cat",     name: "고양이", emoji: "🐱", description: "도도한 고양이",    url: "/manus-storage/cat_a4f401ec.png",     color: "#a855f7" },
+  { id: "bear",    name: "곰",    emoji: "🐻", description: "꿀단지 든 곰",     url: "/manus-storage/bear_b368d9d6.png",    color: "#d97706" },
 ];
 
 // ── AvatarDisplay 컴포넌트 (공통 아바타 렌더링) ──────────────────────────────
 interface AvatarDisplayProps {
   avatarImageUrl?: string | null;
+  avatarCharacterId?: string | null;
   avatarEmoji?: string;
   avatarColor?: string;
-  size?: "sm" | "md" | "lg" | "xl";
+  name?: string | null;
+  size?: "xs" | "sm" | "md" | "lg" | "xl";
   className?: string;
 }
 
 export function AvatarDisplay({
   avatarImageUrl,
+  avatarCharacterId,
   avatarEmoji = "🏃",
   avatarColor = "#06b6d4",
+  name,
   size = "md",
   className,
 }: AvatarDisplayProps) {
   const sizeClasses = {
+    xs: "w-6 h-6 text-xs",
     sm: "w-8 h-8 text-base",
     md: "w-10 h-10 text-lg",
     lg: "w-16 h-16 text-3xl",
     xl: "w-24 h-24 text-5xl",
   };
 
+  // 사진 업로드 우선
+  if (avatarImageUrl) {
+    return (
+      <Avatar className={cn(sizeClasses[size], "ring-2 ring-offset-1", className)} style={{ borderColor: avatarColor } as React.CSSProperties}>
+        <AvatarImage src={avatarImageUrl} alt={name || "avatar"} className="object-cover" />
+        <AvatarFallback style={{ backgroundColor: `${avatarColor}22` }}>
+          <span>{avatarEmoji}</span>
+        </AvatarFallback>
+      </Avatar>
+    );
+  }
+
+  // 십이지신 캐릭터 선택
+  if (avatarCharacterId) {
+    const zodiac = ZODIAC_CHARACTERS.find((z) => z.id === avatarCharacterId);
+    if (zodiac) {
+      return (
+        <Avatar
+          className={cn(sizeClasses[size], "ring-2 ring-offset-1", className)}
+          style={{ borderColor: zodiac.color } as React.CSSProperties}
+        >
+          <AvatarImage src={zodiac.url} alt={zodiac.name} className="object-cover" />
+          <AvatarFallback style={{ backgroundColor: `${zodiac.color}22` }}>
+            <span>{zodiac.emoji}</span>
+          </AvatarFallback>
+        </Avatar>
+      );
+    }
+  }
+
+  // 기본 이니셜/이모지 아바타
+  const initials = name ? name.slice(0, 2).toUpperCase() : avatarEmoji;
   return (
-    <Avatar
-      className={cn(sizeClasses[size], "ring-2 ring-offset-1", className)}
-      style={{ borderColor: avatarColor } as React.CSSProperties}
-    >
-      {avatarImageUrl ? (
-        <AvatarImage src={avatarImageUrl} alt="avatar" className="object-cover" />
-      ) : null}
+    <Avatar className={cn(sizeClasses[size], "ring-2 ring-offset-1", className)} style={{ borderColor: avatarColor } as React.CSSProperties}>
       <AvatarFallback
         className="text-center flex items-center justify-center"
         style={{ backgroundColor: `${avatarColor}22`, borderColor: avatarColor }}
       >
-        <span>{avatarEmoji}</span>
+        <span>{initials}</span>
       </AvatarFallback>
     </Avatar>
   );
@@ -143,23 +110,28 @@ export function AvatarDisplay({
 // ── AvatarPicker 컴포넌트 ────────────────────────────────────────────────────
 interface AvatarPickerProps {
   currentImageUrl?: string | null;
+  currentCharacterId?: string | null;
   currentEmoji?: string;
   currentColor?: string;
+  userName?: string | null;
   onImageChange?: (url: string) => void;
+  onCharacterChange?: (id: string) => void;
   onEmojiChange?: (emoji: string) => void;
   onColorChange?: (color: string) => void;
 }
 
 export function AvatarPicker({
   currentImageUrl,
+  currentCharacterId,
   currentEmoji = "🏃",
   currentColor = "#06b6d4",
+  userName,
   onImageChange,
+  onCharacterChange,
   onEmojiChange,
-  onColorChange,
 }: AvatarPickerProps) {
   const [tab, setTab] = useState<"character" | "upload">("character");
-  const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
+  const [selectedCharId, setSelectedCharId] = useState<string | null>(currentCharacterId || null);
   const [uploading, setUploading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(currentImageUrl || null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -193,13 +165,16 @@ export function AvatarPicker({
     reader.readAsDataURL(file);
   };
 
-  const handleCharacterSelect = (char: typeof RUNNER_CHARACTERS[0]) => {
+  const handleCharacterSelect = (char: typeof ZODIAC_CHARACTERS[0]) => {
     setSelectedCharId(char.id);
-    setPreviewUrl(char.url);
-    onImageChange?.(char.url);
-    // Also update profile immediately
-    onEmojiChange?.("🏃");
+    setPreviewUrl(null); // 사진 초기화
+    onCharacterChange?.(char.id);
+    onEmojiChange?.(char.emoji);
   };
+
+  // 현재 표시할 아바타 결정
+  const displayImageUrl = tab === "upload" ? previewUrl : null;
+  const displayCharId = tab === "character" ? selectedCharId : null;
 
   return (
     <div className="space-y-4">
@@ -207,23 +182,17 @@ export function AvatarPicker({
       <div className="flex justify-center">
         <div className="relative">
           <AvatarDisplay
-            avatarImageUrl={previewUrl}
+            avatarImageUrl={displayImageUrl ?? (tab === "upload" ? previewUrl : null)}
+            avatarCharacterId={displayCharId}
             avatarEmoji={currentEmoji}
-            avatarColor={currentColor}
+            avatarColor={
+              selectedCharId
+                ? ZODIAC_CHARACTERS.find((z) => z.id === selectedCharId)?.color ?? currentColor
+                : currentColor
+            }
+            name={userName}
             size="xl"
           />
-          {previewUrl && (
-            <button
-              onClick={() => {
-                setPreviewUrl(null);
-                setSelectedCharId(null);
-                onImageChange?.("");
-              }}
-              className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center hover:bg-red-600"
-            >
-              ×
-            </button>
-          )}
         </div>
       </div>
 
@@ -238,8 +207,8 @@ export function AvatarPicker({
               : "bg-background text-muted-foreground hover:bg-muted"
           )}
         >
-          <Star className="w-3.5 h-3.5" />
-          유명 마라토너
+          <Sparkles className="w-3.5 h-3.5" />
+          십이지신 캐릭터
         </button>
         <button
           onClick={() => setTab("upload")}
@@ -257,37 +226,82 @@ export function AvatarPicker({
 
       {/* Character Selection Tab */}
       {tab === "character" && (
-        <div>
-          <p className="text-xs text-muted-foreground mb-3 mono-label">
-            국내외 유명 마라토너 캐릭터를 선택하세요
-          </p>
-          <div className="grid grid-cols-4 gap-2">
-            {RUNNER_CHARACTERS.map((char) => (
-              <button
-                key={char.id}
-                onClick={() => handleCharacterSelect(char)}
-                className={cn(
-                  "group flex flex-col items-center gap-1 p-2 rounded-lg border transition-all hover:border-[var(--cyan)]",
-                  selectedCharId === char.id || previewUrl === char.url
-                    ? "border-[var(--cyan)] bg-[var(--cyan)]/10 ring-1 ring-[var(--cyan)]"
-                    : "border-border bg-background"
-                )}
-                title={`${char.name} — ${char.title}`}
-              >
-                <img
-                  src={char.url}
-                  alt={char.name}
-                  className="w-14 h-14 rounded-full object-cover"
-                  loading="lazy"
-                />
-                <span className="text-[10px] text-center text-muted-foreground leading-tight line-clamp-1 w-full">
-                  {char.name}
-                </span>
-                <span className="text-[9px] text-center text-muted-foreground/70 leading-tight line-clamp-1 w-full">
-                  {char.country}
-                </span>
-              </button>
-            ))}
+        <div className="space-y-3">
+          {/* 십이지신 섹션 */}
+          <div>
+            <p className="text-xs font-mono text-muted-foreground mb-2 flex items-center gap-1">
+              <span>🐾</span> 십이지신 (12간지)
+            </p>
+            <div className="grid grid-cols-6 gap-1.5">
+              {ZODIAC_CHARACTERS.slice(0, 12).map((char) => (
+                <button
+                  key={char.id}
+                  type="button"
+                  onClick={() => handleCharacterSelect(char)}
+                  className={cn(
+                    "relative flex flex-col items-center gap-0.5 p-1.5 rounded-xl border-2 transition-all hover:scale-105",
+                    selectedCharId === char.id
+                      ? "ring-2 ring-offset-1 shadow-md scale-105"
+                      : "border-transparent bg-gray-50 hover:border-gray-200"
+                  )}
+                  style={
+                    selectedCharId === char.id
+                      ? { borderColor: char.color, backgroundColor: `${char.color}18` }
+                      : {}
+                  }
+                  title={`${char.name} — ${char.description}`}
+                >
+                  <div
+                    className="w-10 h-10 rounded-full overflow-hidden"
+                    style={{ backgroundColor: `${char.color}20` }}
+                  >
+                    <img src={char.url} alt={char.name} className="w-full h-full object-cover" loading="lazy" />
+                  </div>
+                  <span className="text-[10px] font-semibold text-gray-700 leading-none">{char.name}</span>
+                  {selectedCharId === char.id && (
+                    <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center text-white text-[8px] font-bold" style={{ backgroundColor: char.color }}>✓</div>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+          {/* 추가 귀여운 동물 섹션 */}
+          <div>
+            <p className="text-xs font-mono text-muted-foreground mb-2 flex items-center gap-1">
+              <span>✨</span> 귀여운 동물
+            </p>
+            <div className="grid grid-cols-6 gap-1.5">
+              {ZODIAC_CHARACTERS.slice(12).map((char) => (
+                <button
+                  key={char.id}
+                  type="button"
+                  onClick={() => handleCharacterSelect(char)}
+                  className={cn(
+                    "relative flex flex-col items-center gap-0.5 p-1.5 rounded-xl border-2 transition-all hover:scale-105",
+                    selectedCharId === char.id
+                      ? "ring-2 ring-offset-1 shadow-md scale-105"
+                      : "border-transparent bg-gray-50 hover:border-gray-200"
+                  )}
+                  style={
+                    selectedCharId === char.id
+                      ? { borderColor: char.color, backgroundColor: `${char.color}18` }
+                      : {}
+                  }
+                  title={`${char.name} — ${char.description}`}
+                >
+                  <div
+                    className="w-10 h-10 rounded-full overflow-hidden"
+                    style={{ backgroundColor: `${char.color}20` }}
+                  >
+                    <img src={char.url} alt={char.name} className="w-full h-full object-cover" loading="lazy" />
+                  </div>
+                  <span className="text-[10px] font-semibold text-gray-700 leading-none">{char.name}</span>
+                  {selectedCharId === char.id && (
+                    <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center text-white text-[8px] font-bold" style={{ backgroundColor: char.color }}>✓</div>
+                  )}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -323,7 +337,7 @@ export function AvatarPicker({
               </>
             )}
           </Button>
-          {previewUrl && tab === "upload" && (
+          {previewUrl && (
             <div className="flex justify-center">
               <img
                 src={previewUrl}
