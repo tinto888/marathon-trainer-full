@@ -8,7 +8,7 @@ import React, { useState, useRef } from "react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { ko } from "date-fns/locale";
-import { Trash2, Plus, Upload, Watch, FileUp } from "lucide-react";
+import { Trash2, Plus, Upload, Watch, FileUp, HelpCircle, X } from "lucide-react";
 
 const WORKOUT_TYPES = [
   { value: "running", label: "러닝", icon: "🏃" },
@@ -66,6 +66,7 @@ export default function Workouts() {
   const [notes, setNotes] = useState("");
   const [isPublic, setIsPublic] = useState(true);
   const [importSource, setImportSource] = useState<string | null>(null);
+  const [showHelp, setShowHelp] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const resetForm = () => {
@@ -191,25 +192,35 @@ export default function Workouts() {
                       Garmin · COROS · Galaxy Watch · Apple Watch
                     </div>
                   </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={parseFile.isPending}
-                    className="flex-shrink-0"
-                  >
-                    {parseFile.isPending ? (
-                      <span className="flex items-center gap-1.5">
-                        <span className="w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                        분석 중
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-1.5">
-                        <FileUp className="w-4 h-4" />
-                        파일 선택
-                      </span>
-                    )}
-                  </Button>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={parseFile.isPending}
+                    >
+                      {parseFile.isPending ? (
+                        <span className="flex items-center gap-1.5">
+                          <span className="w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                          분석 중
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-1.5">
+                          <FileUp className="w-4 h-4" />
+                          파일 선택
+                        </span>
+                      )}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowHelp(true)}
+                      className="px-2 text-muted-foreground hover:text-primary"
+                      title="도움말"
+                    >
+                      <HelpCircle className="w-5 h-5" />
+                    </Button>
+                  </div>
                 </div>
                 <div className="flex gap-2 mt-3">
                   {["FIT", "GPX", "TCX"].map((fmt) => (
@@ -219,6 +230,77 @@ export default function Workouts() {
                   ))}
                   <span className="text-[10px] text-muted-foreground self-center ml-1">최대 10MB</span>
                 </div>
+
+                {/* ── Watch Help Modal ── */}
+                {showHelp && (
+                  <div className="mt-3 p-4 rounded-xl bg-background border-2 border-primary/20 space-y-4 relative">
+                    <button
+                      onClick={() => setShowHelp(false)}
+                      className="absolute top-2 right-2 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                    <h4 className="font-black text-sm">시계별 데이터 내보내기 방법</h4>
+
+                    <div className="space-y-3">
+                      <div className="p-3 rounded-lg border bg-[#007CC3]/5">
+                        <div className="flex items-center gap-2 mb-1">
+                          <div className="w-3 h-3 rounded-full bg-[#007CC3]" />
+                          <span className="font-bold text-xs" style={{color:'#007CC3'}}>Garmin</span>
+                        </div>
+                        <ol className="text-xs text-muted-foreground space-y-0.5 list-decimal list-inside">
+                          <li>Garmin Connect 앱 또는 웹사이트 접속</li>
+                          <li>활동 → 원하는 활동 선택</li>
+                          <li>우측 상단 ⚙️ → "원본 내보내기" 클릭</li>
+                          <li>.FIT 파일이 다운로드됩니다</li>
+                        </ol>
+                      </div>
+
+                      <div className="p-3 rounded-lg border bg-[#FF6B00]/5">
+                        <div className="flex items-center gap-2 mb-1">
+                          <div className="w-3 h-3 rounded-full bg-[#FF6B00]" />
+                          <span className="font-bold text-xs" style={{color:'#FF6B00'}}>COROS</span>
+                        </div>
+                        <ol className="text-xs text-muted-foreground space-y-0.5 list-decimal list-inside">
+                          <li>COROS 앱 → 운동 기록 탭</li>
+                          <li>원하는 활동 선택 → 우측 상단 "..."</li>
+                          <li>"FIT 파일 내보내기" 또는 "GPX 내보내기" 선택</li>
+                          <li>파일을 저장 후 여기에 업로드</li>
+                        </ol>
+                      </div>
+
+                      <div className="p-3 rounded-lg border bg-[#1428A0]/5">
+                        <div className="flex items-center gap-2 mb-1">
+                          <div className="w-3 h-3 rounded-full bg-[#1428A0]" />
+                          <span className="font-bold text-xs" style={{color:'#1428A0'}}>Galaxy Watch</span>
+                        </div>
+                        <ol className="text-xs text-muted-foreground space-y-0.5 list-decimal list-inside">
+                          <li>Samsung Health 앱 → 운동 기록</li>
+                          <li>원하는 활동 선택 → 우측 상단 "⋮"</li>
+                          <li>"GPX 파일 내보내기" 선택</li>
+                          <li>또는 삼성 헬스 웹(health.samsung.com)에서 다운로드</li>
+                        </ol>
+                      </div>
+
+                      <div className="p-3 rounded-lg border bg-[#FF2D55]/5">
+                        <div className="flex items-center gap-2 mb-1">
+                          <div className="w-3 h-3 rounded-full bg-[#FF2D55]" />
+                          <span className="font-bold text-xs" style={{color:'#FF2D55'}}>Apple Watch</span>
+                        </div>
+                        <ol className="text-xs text-muted-foreground space-y-0.5 list-decimal list-inside">
+                          <li>iPhone 건강 앱 → 프로필 → "건강 데이터 내보내기"</li>
+                          <li>또는 RunGap, HealthFit 등 서드파티 앱 사용</li>
+                          <li>GPX 또는 TCX 형식으로 내보내기</li>
+                          <li>내보낸 파일을 여기에 업로드</li>
+                        </ol>
+                      </div>
+                    </div>
+
+                    <div className="text-[10px] text-muted-foreground bg-muted/50 p-2 rounded-lg">
+                      💡 <strong>팁:</strong> .FIT 파일이 가장 정확한 데이터를 제공합니다. GPX는 GPS 경로 위주, TCX는 심박수 포함 데이터입니다.
+                    </div>
+                  </div>
+                )}
 
                 {importSource && (
                   <div className="mt-3 flex items-center gap-2 p-2 rounded-lg bg-background border">
