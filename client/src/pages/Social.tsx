@@ -7,6 +7,9 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useLocation } from "wouter";
+import { Button } from "@/components/ui/button";
+import { Users } from "lucide-react";
 
 export default function Social() {
   const { user } = useAuth();
@@ -54,10 +57,19 @@ export default function Social() {
     return leaderboard.find((u) => u.userId === (user as { id?: number }).id) || null;
   }, [leaderboard, user]);
 
+  const [, navigate] = useLocation();
+
   return (
-    <div className="max-w-4xl mx-auto">
-      <div className="mono-label mb-1">SOCIAL COMPARISON</div>
-      <h1 className="text-3xl font-black mb-8">소셜 비교</h1>
+    <div className="max-w-4xl mx-auto pb-24">
+      <div className="flex items-center justify-between mb-8">
+        <div>
+          <div className="mono-label mb-1">SOCIAL COMPARISON</div>
+          <h1 className="text-3xl font-black">소셜 비교</h1>
+        </div>
+        <Button onClick={() => navigate("/compare")} variant="outline">
+          <Users className="w-4 h-4 mr-2" />1:1 비교
+        </Button>
+      </div>
 
       {/* Period toggle */}
       <div className="flex items-center gap-2 mb-6">

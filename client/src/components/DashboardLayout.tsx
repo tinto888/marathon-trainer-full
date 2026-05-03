@@ -37,6 +37,7 @@ import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { DashboardLayoutSkeleton } from "./DashboardLayoutSkeleton";
 import { Button } from "./ui/button";
+import BottomNav from "./BottomNav";
 import { trpc } from "@/lib/trpc";
 
 const menuItems = [
@@ -253,9 +254,10 @@ function DashboardLayoutContent({
             </div>
           </div>
         )}
-        <main className="flex-1 p-4 md:p-6 blueprint-bg min-h-screen">
+        <main className="flex-1 p-4 md:p-6 pb-20 lg:pb-6 blueprint-bg min-h-screen">
           {children}
         </main>
+        <BottomNav />
       </SidebarInset>
     </>
   );

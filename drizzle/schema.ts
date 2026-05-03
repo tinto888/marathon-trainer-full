@@ -86,6 +86,22 @@ export const workouts = mysqlTable("workouts", {
 export type Workout = typeof workouts.$inferSelect;
 export type InsertWorkout = typeof workouts.$inferInsert;
 
+// Workout Trackpoints - GPX/FIT/TCX 상세 데이터
+export const workoutTrackpoints = mysqlTable("workoutTrackpoints", {
+  id: int("id").autoincrement().primaryKey(),
+  workoutId: int("workoutId").notNull(),
+  timestamp: timestamp("timestamp"),
+  lat: float("lat"),
+  lon: float("lon"),
+  elevation: float("elevation"),
+  heartRate: int("heartRate"),
+  pace: float("pace"), // min/km
+  cadence: int("cadence"),
+  distanceCumKm: float("distanceCumKm"),
+});
+export type WorkoutTrackpoint = typeof workoutTrackpoints.$inferSelect;
+export type InsertWorkoutTrackpoint = typeof workoutTrackpoints.$inferInsert;
+
 // Training Plans
 export const trainingPlans = mysqlTable("trainingPlans", {
   id: int("id").autoincrement().primaryKey(),

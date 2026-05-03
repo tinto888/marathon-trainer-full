@@ -22,10 +22,14 @@ import {
   getLeaderboard,
   getPublicWorkoutsRecent,
   getRacesByUser,
+  getTrackpointsByWorkout,
+  getUserWorkoutStats,
   getWeeklyStats,
+  getWorkoutById,
   getWorkoutsByUser,
   getWorkoutsByUserInRange,
   saveChatMessage,
+  saveTrackpoints,
   updateRace,
   updateUserProfile,
 } from "./db";
@@ -174,22 +178,49 @@ const workoutRouter = router({
         elevationGain: z.number().optional(),
         notes: z.string().optional(),
         isPublic: z.boolean().optional(),
+        trackpoints: z.array(z.object({
+          timestamp: z.string().optional(),
+          lat: z.number().optional(),
+          lon: z.number().optional(),
+          elevation: z.number().optional(),
+          heartRate: z.number().optional(),
+          pace: z.number().optional(),
+          cadence: z.number().optional(),
+          distanceCumKm: z.number().optional(),
+        })).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
-      await createWorkout({
+      const { trackpoints: tps, ...workoutData } = input;
+      const result = await createWorkout({
         userId: ctx.user.id,
-        workoutType: input.workoutType,
-        workoutDate: new Date(input.workoutDate),
-        distanceKm: input.distanceKm,
-        durationMin: input.durationMin,
-        avgPace: input.avgPace,
-        avgHeartRate: input.avgHeartRate,
-        calories: input.calories,
-        elevationGain: input.elevationGain,
-        notes: input.notes,
-        isPublic: input.isPublic ?? true,
+        workoutType: workoutData.workoutType,
+        workoutDate: new Date(workoutData.workoutDate),
+        distanceKm: workoutData.distanceKm,
+        durationMin: workoutData.durationMin,
+        avgPace: workoutData.avgPace,
+        avgHeartRate: workoutData.avgHeartRate,
+        calories: workoutData.calories,
+        elevationGain: workoutData.elevationGain,
+        notes: workoutData.notes,
+        isPublic: workoutData.isPublic ?? true,
       });
+      // Save trackpoints if provided
+      if (tps && tps.length > 0) {
+        const insertId = (result as any)[0]?.insertId || (result as any).insertId;
+        if (insertId) {
+          await saveTrackpoints(insertId, tps.map(tp => ({
+            timestamp: tp.timestamp ? new Date(tp.timestamp) : undefined,
+            lat: tp.lat,
+            lon: tp.lon,
+            elevation: tp.elevation,
+            heartRate: tp.heartRate,
+            pace: tp.pace,
+            cadence: tp.cadence,
+            distanceCumKm: tp.distanceCumKm,
+          })));
+        }
+      }
       return { success: true };
     }),
 
@@ -215,6 +246,22 @@ const workoutRouter = router({
         new Date(input.to)
       );
     }),
+  getById: protectedProcedure
+    .input(z.object({ id: z.number() }))
+    .query(async ({ ctx, input }) => {
+      const workout = await getWorkoutById(input.id, ctx.user.id);
+      if (!workout) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "운동 기록을 찾을 수 없습니다" });
+      }
+      return workout;
+    }),
+
+  getTrackpoints: protectedProcedure
+    .input(z.object({ workoutId: z.number() }))
+    .query(async ({ input }) => {
+      return getTrackpointsByWorkout(input.workoutId);
+    }),
+
   parseFile: protectedProcedure
     .input(z.object({
       fileBase64: z.string(),
@@ -237,6 +284,20 @@ const socialRouter = router({
   users: publicProcedure.query(async () => {
     return getAllUsersPublic();
   }),
+  compare: protectedProcedure
+    .input(z.object({
+      otherUserId: z.number(),
+      from: z.string(),
+      to: z.string(),
+    }))
+    .query(async ({ ctx, input }) => {
+      return getUserWorkoutStats(
+        ctx.user.id,
+        input.otherUserId,
+        new Date(input.from),
+        new Date(input.to)
+      );
+    }),
 });
 
 // ── Training Plan Router ───────────────────────────────────────────────────

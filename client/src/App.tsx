@@ -13,6 +13,8 @@ import Races from "./pages/Races";
 import Social from "./pages/Social";
 import TrainingPlan from "./pages/TrainingPlan";
 import AICoach from "./pages/AICoach";
+import WorkoutDetail from "./pages/WorkoutDetail";
+import Compare from "./pages/Compare";
 import DashboardLayout from "./components/DashboardLayout";
 import { useAuth } from "./_core/hooks/useAuth";
 
@@ -42,6 +44,13 @@ function Router() {
           </AppLayout>
         )}
       </Route>
+      <Route path="/workouts/:id">
+        {() => (
+          <AppLayout>
+            <WorkoutDetail />
+          </AppLayout>
+        )}
+      </Route>
       <Route path="/workouts">
         {() => (
           <AppLayout>
@@ -60,6 +69,13 @@ function Router() {
         {() => (
           <AppLayout>
             <Social />
+          </AppLayout>
+        )}
+      </Route>
+      <Route path="/compare">
+        {() => (
+          <AppLayout>
+            <Compare />
           </AppLayout>
         )}
       </Route>

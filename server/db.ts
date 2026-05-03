@@ -7,10 +7,12 @@ import {
   InsertTrainingPlan,
   InsertUser,
   InsertWorkout,
+  InsertWorkoutTrackpoint,
   races,
   trainingPlans,
   users,
   workouts,
+  workoutTrackpoints,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
@@ -191,12 +193,85 @@ export async function getPublicWorkoutsRecent(limit = 100) {
     .limit(limit);
 }
 
+export async function getWorkoutById(workoutId: number, userId: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db
+    .select()
+    .from(workouts)
+    .where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId)))
+    .limit(1);
+  return result.length > 0 ? result[0] : null;
+}
+
 export async function deleteWorkout(workoutId: number, userId: number) {
   const db = await getDb();
   if (!db) return;
+  // Also delete trackpoints
+  await db.delete(workoutTrackpoints).where(eq(workoutTrackpoints.workoutId, workoutId));
   await db
     .delete(workouts)
     .where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId)));
+}
+
+// ── Workout Trackpoints ───────────────────────────────────────────────────
+
+export async function saveTrackpoints(
+  workoutId: number,
+  trackpoints: Omit<InsertWorkoutTrackpoint, "workoutId">[]
+) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  if (trackpoints.length === 0) return;
+
+  // Batch insert in chunks of 500 to avoid query size limits
+  const BATCH_SIZE = 500;
+  for (let i = 0; i < trackpoints.length; i += BATCH_SIZE) {
+    const batch = trackpoints.slice(i, i + BATCH_SIZE).map((tp) => ({
+      ...tp,
+      workoutId,
+    }));
+    await db.insert(workoutTrackpoints).values(batch);
+  }
+}
+
+export async function getTrackpointsByWorkout(workoutId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select()
+    .from(workoutTrackpoints)
+    .where(eq(workoutTrackpoints.workoutId, workoutId))
+    .orderBy(workoutTrackpoints.id);
+}
+
+export async function getUserWorkoutStats(userId: number, otherUserId: number, from: Date, to: Date) {
+  const db = await getDb();
+  if (!db) return { user: null, other: null };
+
+  const getStats = async (uid: number) => {
+    const result = await db
+      .select({
+        totalDistance: sql<number>`COALESCE(SUM(${workouts.distanceKm}), 0)`,
+        totalDuration: sql<number>`COALESCE(SUM(${workouts.durationMin}), 0)`,
+        workoutCount: sql<number>`COUNT(*)`,
+        avgPace: sql<string>`MIN(${workouts.avgPace})`,
+        totalCalories: sql<number>`COALESCE(SUM(${workouts.calories}), 0)`,
+        totalElevation: sql<number>`COALESCE(SUM(${workouts.elevationGain}), 0)`,
+      })
+      .from(workouts)
+      .where(
+        and(
+          eq(workouts.userId, uid),
+          gte(workouts.workoutDate, from),
+          lte(workouts.workoutDate, to)
+        )
+      );
+    return result[0] || null;
+  };
+
+  const [user, other] = await Promise.all([getStats(userId), getStats(otherUserId)]);
+  return { user, other };
 }
 
 export async function getWeeklyStats(userId: number, from: Date, to: Date) {

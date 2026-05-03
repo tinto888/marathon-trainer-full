@@ -4,11 +4,12 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useMemo } from "react";
 import { toast } from "sonner";
-import { format } from "date-fns";
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isSameMonth, addMonths, subMonths, startOfWeek, endOfWeek } from "date-fns";
 import { ko } from "date-fns/locale";
-import { Trash2, Plus, Upload, Watch, FileUp, HelpCircle, X } from "lucide-react";
+import { Trash2, Plus, Upload, Watch, FileUp, HelpCircle, X, List, CalendarDays, ChevronLeft, ChevronRight, Eye } from "lucide-react";
+import { useLocation } from "wouter";
 
 const WORKOUT_TYPES = [
   { value: "running", label: "러닝", icon: "🏃" },
@@ -67,7 +68,11 @@ export default function Workouts() {
   const [isPublic, setIsPublic] = useState(true);
   const [importSource, setImportSource] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState(false);
+  const [parsedTrackpoints, setParsedTrackpoints] = useState<any[]>([]);
+  const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
+  const [calMonth, setCalMonth] = useState(new Date());
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [, navigate] = useLocation();
 
   const resetForm = () => {
     setWorkoutType("running");
@@ -75,6 +80,7 @@ export default function Workouts() {
     setDistanceKm(""); setDurationMin(""); setAvgPace("");
     setAvgHeartRate(""); setCalories(""); setElevationGain(""); setNotes("");
     setImportSource(null);
+    setParsedTrackpoints([]);
   };
 
   const handleDurationChange = (val: string) => {
@@ -127,6 +133,9 @@ export default function Workouts() {
       if (result.calories) setCalories(result.calories.toString());
       if (result.elevationGain) setElevationGain(result.elevationGain.toString());
       setImportSource(result.source);
+      if (result.trackpoints && result.trackpoints.length > 0) {
+        setParsedTrackpoints(result.trackpoints);
+      }
 
       const srcLabel = SOURCE_LABELS[result.source]?.label || "워치";
       toast.success(`${srcLabel} 데이터를 성공적으로 불러왔습니다!`);
@@ -150,18 +159,55 @@ export default function Workouts() {
       elevationGain: elevationGain ? parseFloat(elevationGain) : undefined,
       notes: notes || undefined,
       isPublic,
+      trackpoints: parsedTrackpoints.length > 0 ? parsedTrackpoints : undefined,
     });
   };
+
+  // Calendar helpers
+  const calStart = startOfMonth(calMonth);
+  const calEnd = endOfMonth(calMonth);
+  const calWeekStart = startOfWeek(calStart, { weekStartsOn: 1 });
+  const calWeekEnd = endOfWeek(calEnd, { weekStartsOn: 1 });
+  const calDays = eachDayOfInterval({ start: calWeekStart, end: calWeekEnd });
+
+  const workoutsByDate = useMemo(() => {
+    if (!workouts) return new Map<string, typeof workouts>();
+    const map = new Map<string, typeof workouts>();
+    for (const w of workouts) {
+      const key = format(new Date(w.workoutDate), "yyyy-MM-dd");
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(w);
+    }
+    return map;
+  }, [workouts]);
 
   const needsDistance = ["running", "cycling", "swimming", "walking"].includes(workoutType);
 
   return (
     <div className="max-w-3xl mx-auto">
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex items-center justify-between mb-6">
         <div>
           <div className="mono-label mb-1">WORKOUT LOG</div>
           <h1 className="text-3xl font-black">운동 기록</h1>
         </div>
+        <div className="flex items-center gap-2">
+          <div className="flex rounded-lg border overflow-hidden">
+            <button
+              onClick={() => setViewMode("list")}
+              className={`px-3 py-1.5 text-xs font-bold flex items-center gap-1 transition-colors ${viewMode === "list" ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+            >
+              <List className="w-3.5 h-3.5" />목록
+            </button>
+            <button
+              onClick={() => setViewMode("calendar")}
+              className={`px-3 py-1.5 text-xs font-bold flex items-center gap-1 transition-colors ${viewMode === "calendar" ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+            >
+              <CalendarDays className="w-3.5 h-3.5" />달력
+            </button>
+          </div>
+        </div>
+      </div>
+      <div className="flex justify-end mb-6">
         <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
           <DialogTrigger asChild>
             <Button><Plus className="w-4 h-4 mr-2" />운동 기록 입력</Button>
@@ -410,8 +456,63 @@ export default function Workouts() {
         </Dialog>
       </div>
 
+      {/* Calendar View */}
+      {viewMode === "calendar" && (
+        <div className="blueprint-card p-4 mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <button onClick={() => setCalMonth(subMonths(calMonth, 1))} className="p-1 hover:bg-muted rounded">
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <h3 className="font-bold text-lg">{format(calMonth, "yyyy년 M월", { locale: ko })}</h3>
+            <button onClick={() => setCalMonth(addMonths(calMonth, 1))} className="p-1 hover:bg-muted rounded">
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="grid grid-cols-7 gap-0.5 mb-1">
+            {["월", "화", "수", "목", "금", "토", "일"].map((d) => (
+              <div key={d} className="text-center mono-label py-1">{d}</div>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-0.5">
+            {calDays.map((day) => {
+              const key = format(day, "yyyy-MM-dd");
+              const dayWorkouts = workoutsByDate.get(key);
+              const isCurrentMonth = isSameMonth(day, calMonth);
+              const isToday = isSameDay(day, new Date());
+              return (
+                <div
+                  key={key}
+                  className={`relative min-h-[56px] p-1 rounded-md border transition-colors ${
+                    !isCurrentMonth ? "opacity-30" : ""
+                  } ${isToday ? "border-primary bg-primary/5" : "border-transparent hover:bg-muted/50"} ${
+                    dayWorkouts ? "bg-cyan-50/50" : ""
+                  }`}
+                >
+                  <div className={`text-xs font-bold ${isToday ? "text-primary" : ""}`}>
+                    {format(day, "d")}
+                  </div>
+                  {dayWorkouts && dayWorkouts.map((dw) => {
+                    const ti = WORKOUT_TYPES.find(t => t.value === dw.workoutType);
+                    return (
+                      <div
+                        key={dw.id}
+                        className="text-[10px] leading-tight mt-0.5 truncate cursor-pointer hover:text-primary"
+                        onClick={() => navigate(`/workouts/${dw.id}`)}
+                      >
+                        <span>{ti?.icon}</span>
+                        {dw.distanceKm ? <span className="ml-0.5 font-bold" style={{ color: "var(--cyan)" }}>{dw.distanceKm}km</span> : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Workout list */}
-      {isLoading ? (
+      {viewMode === "list" && isLoading ? (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
             <div key={i} className="blueprint-card p-5 animate-pulse">
@@ -420,12 +521,12 @@ export default function Workouts() {
             </div>
           ))}
         </div>
-      ) : workouts && workouts.length > 0 ? (
+      ) : viewMode === "list" && workouts && workouts.length > 0 ? (
         <div className="space-y-3">
           {workouts.map((w) => {
             const typeInfo = WORKOUT_TYPES.find(t => t.value === w.workoutType);
             return (
-              <div key={w.id} className="blueprint-card p-5">
+              <div key={w.id} className="blueprint-card p-5 cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate(`/workouts/${w.id}`)}>
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
                     <div className="text-3xl">{typeInfo?.icon}</div>
@@ -436,11 +537,20 @@ export default function Workouts() {
                       </div>
                     </div>
                   </div>
-                  <button
-                    onClick={() => deleteWorkout.mutate({ id: w.id })}
-                    className="text-muted-foreground hover:text-destructive transition-colors p-1">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={(e) => { e.stopPropagation(); navigate(`/workouts/${w.id}`); }}
+                      className="text-muted-foreground hover:text-primary transition-colors p-1"
+                      title="상세 보기"
+                    >
+                      <Eye className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); deleteWorkout.mutate({ id: w.id }); }}
+                      className="text-muted-foreground hover:text-destructive transition-colors p-1">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap gap-4 mt-4">
@@ -487,7 +597,7 @@ export default function Workouts() {
             );
           })}
         </div>
-      ) : (
+      ) : viewMode === "list" ? (
         <div className="blueprint-card p-12 text-center">
           <div className="text-5xl mb-4">🏃</div>
           <h3 className="font-bold text-lg mb-2">아직 운동 기록이 없습니다</h3>
@@ -499,7 +609,7 @@ export default function Workouts() {
             </Button>
           </div>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
