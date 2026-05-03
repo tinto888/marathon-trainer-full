@@ -150,7 +150,7 @@ export default function Profile() {
         <div className="mono-label mb-4">러닝 정보</div>
         <div className="grid grid-cols-2 gap-4 mb-4">
           <div>
-            <Label className="mono-label mb-2 block">현재 페이스 (mm:ss/km)</Label>
+            <Label className="mono-label mb-2 block">목표 페이스 (mm:ss/km)</Label>
             <Input placeholder="5:30" value={currentPace} onChange={(e) => setCurrentPace(e.target.value)} />
           </div>
           <div>

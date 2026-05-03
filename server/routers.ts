@@ -262,7 +262,7 @@ const trainingPlanRouter = router({
 ## 선수 정보
 - 이름: ${user.name || "선수"}
 - 훈련 수준: ${input.trainingLevel === "beginner" ? "초급" : input.trainingLevel === "intermediate" ? "중급" : "고급"}
-- 현재 페이스: ${input.currentPace || "미입력"}/km
+- 목표 페이스: ${input.currentPace || "미입력"}/km
 - 최대 러닝 거리: ${input.maxDistance || "미입력"}km
 - 주간 목표 거리: ${input.weeklyGoalKm || 30}km
 
@@ -369,7 +369,7 @@ const coachRouter = router({
 선수 정보:
 - 이름: ${user.name || "선수"}
 - 훈련 수준: ${(user as { trainingLevel?: string }).trainingLevel || "미설정"}
-- 현재 페이스: ${(user as { currentPace?: string }).currentPace || "미설정"}
+- 목표 페이스: ${(user as { currentPace?: string }).currentPace || "미설정"}
 - 최대 러닝 거리: ${(user as { maxDistance?: number }).maxDistance || "미설정"}km
 한국어로 답변하세요. 구체적이고 실용적인 조언을 제공하세요.`;
 

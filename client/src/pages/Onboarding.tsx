@@ -152,7 +152,7 @@ export default function Onboarding() {
               </div>
 
               <div className="mb-4">
-                <Label className="mono-label mb-2 block">현재 페이스 (mm:ss/km)</Label>
+                <Label className="mono-label mb-2 block">목표 페이스 (mm:ss/km)</Label>
                 <Input placeholder="예: 5:30" value={currentPace} onChange={(e) => setCurrentPace(e.target.value)} />
                 <p className="text-xs text-muted-foreground mt-1">1km를 달리는 데 걸리는 시간 (분:초)</p>
               </div>
