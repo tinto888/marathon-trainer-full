@@ -213,7 +213,7 @@ export function AvatarPicker({
           )}
         >
           <Sparkles className="w-3.5 h-3.5" />
-          고르기
+          캐릭터 고르기
         </button>
         <button
           onClick={() => setTab("upload")}
