@@ -7,6 +7,7 @@ import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { invokeLLM } from "./_core/llm";
 import { storagePut } from "./storage";
+import { parseWorkoutFile } from "./watchParser";
 import {
   clearChatHistory,
   createRace,
@@ -214,9 +215,18 @@ const workoutRouter = router({
         new Date(input.to)
       );
     }),
+  parseFile: protectedProcedure
+    .input(z.object({
+      fileBase64: z.string(),
+      filename: z.string(),
+    }))
+    .mutation(async ({ input }) => {
+      const buffer = Buffer.from(input.fileBase64, "base64");
+      const result = await parseWorkoutFile(buffer, input.filename);
+      return result;
+    }),
 });
-
-// ── Social Router ──────────────────────────────────────────────────────────
+// ── Social Router ────────────────────────────────────────────────────────────────────────
 const socialRouter = router({
   leaderboard: publicProcedure
     .input(z.object({ from: z.string(), to: z.string() }))

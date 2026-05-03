@@ -2,14 +2,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
-import { useState } from "react";
+import React, { useState, useRef } from "react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { ko } from "date-fns/locale";
-import { Trash2, Plus } from "lucide-react";
+import { Trash2, Plus, Upload, Watch, FileUp } from "lucide-react";
 
 const WORKOUT_TYPES = [
   { value: "running", label: "러닝", icon: "🏃" },
@@ -21,7 +20,16 @@ const WORKOUT_TYPES = [
   { value: "other", label: "기타", icon: "🏋️" },
 ] as const;
 
-type WorkoutType = typeof WORKOUT_TYPES[number]["value"];
+type WorkoutType = (typeof WORKOUT_TYPES)[number]["value"];
+
+const SOURCE_LABELS: Record<string, { label: string; color: string }> = {
+  garmin: { label: "Garmin", color: "#007CC3" },
+  coros: { label: "COROS", color: "#FF6B00" },
+  galaxy_watch: { label: "Galaxy Watch", color: "#1428A0" },
+  apple_watch: { label: "Apple Watch", color: "#FF2D55" },
+  strava: { label: "Strava", color: "#FC4C02" },
+  unknown: { label: "워치 데이터", color: "#6B7280" },
+};
 
 export default function Workouts() {
   const utils = trpc.useUtils();
@@ -42,6 +50,9 @@ export default function Workouts() {
       toast.success("기록이 삭제되었습니다.");
     },
   });
+  const parseFile = trpc.workout.parseFile.useMutation({
+    onError: (err) => toast.error(`파일 파싱 실패: ${err.message}`),
+  });
 
   const [open, setOpen] = useState(false);
   const [workoutType, setWorkoutType] = useState<WorkoutType>("running");
@@ -54,15 +65,17 @@ export default function Workouts() {
   const [elevationGain, setElevationGain] = useState("");
   const [notes, setNotes] = useState("");
   const [isPublic, setIsPublic] = useState(true);
+  const [importSource, setImportSource] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const resetForm = () => {
     setWorkoutType("running");
     setWorkoutDate(new Date().toISOString().split("T")[0]);
     setDistanceKm(""); setDurationMin(""); setAvgPace("");
     setAvgHeartRate(""); setCalories(""); setElevationGain(""); setNotes("");
+    setImportSource(null);
   };
 
-  // Auto-calculate pace from distance and duration
   const handleDurationChange = (val: string) => {
     setDurationMin(val);
     if (distanceKm && val && workoutType === "running") {
@@ -71,6 +84,56 @@ export default function Workouts() {
       const sec = Math.round((paceMin - min) * 60);
       setAvgPace(`${min}:${sec.toString().padStart(2, "0")}`);
     }
+  };
+
+  const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const ext = file.name.split(".").pop()?.toLowerCase();
+    if (!["fit", "gpx", "tcx"].includes(ext || "")) {
+      toast.error("지원하지 않는 파일 형식입니다. .fit, .gpx, .tcx 파일만 가능합니다.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("파일 크기가 10MB를 초과합니다.");
+      return;
+    }
+
+    toast.info("워치 데이터를 분석 중입니다...");
+
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const base64 = btoa(
+        new Uint8Array(arrayBuffer).reduce((data, byte) => data + String.fromCharCode(byte), "")
+      );
+
+      const result = await parseFile.mutateAsync({
+        fileBase64: base64,
+        filename: file.name,
+      });
+
+      const typeMap: Record<string, WorkoutType> = {
+        running: "running", cycling: "cycling", swimming: "swimming",
+        walking: "walking", strength: "strength", yoga: "yoga",
+      };
+      setWorkoutType(typeMap[result.type] || "other");
+      if (result.startTime) setWorkoutDate(result.startTime.split("T")[0]);
+      if (result.distanceKm) setDistanceKm(result.distanceKm.toString());
+      if (result.durationMinutes) setDurationMin(Math.round(result.durationMinutes).toString());
+      if (result.paceMinPerKm) setAvgPace(result.paceMinPerKm);
+      if (result.avgHeartRate) setAvgHeartRate(result.avgHeartRate.toString());
+      if (result.calories) setCalories(result.calories.toString());
+      if (result.elevationGain) setElevationGain(result.elevationGain.toString());
+      setImportSource(result.source);
+
+      const srcLabel = SOURCE_LABELS[result.source]?.label || "워치";
+      toast.success(`${srcLabel} 데이터를 성공적으로 불러왔습니다!`);
+    } catch {
+      // error handled by mutation onError
+    }
+
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const handleSubmit = () => {
@@ -98,7 +161,7 @@ export default function Workouts() {
           <div className="mono-label mb-1">WORKOUT LOG</div>
           <h1 className="text-3xl font-black">운동 기록</h1>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
           <DialogTrigger asChild>
             <Button><Plus className="w-4 h-4 mr-2" />운동 기록 입력</Button>
           </DialogTrigger>
@@ -106,8 +169,71 @@ export default function Workouts() {
             <DialogHeader>
               <DialogTitle className="font-black">운동 기록 입력</DialogTitle>
             </DialogHeader>
-
             <div className="space-y-4 py-2">
+
+              {/* ── Watch Data Import ── */}
+              <div className="relative rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-4 transition-colors hover:border-primary/50">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".fit,.gpx,.tcx"
+                  onChange={handleFileImport}
+                  className="hidden"
+                  id="watch-file-input"
+                />
+                <div className="flex items-center gap-3">
+                  <div className="flex-shrink-0 w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
+                    <Watch className="w-6 h-6 text-primary" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-sm mb-0.5">워치 데이터 불러오기</div>
+                    <div className="text-xs text-muted-foreground">
+                      Garmin · COROS · Galaxy Watch · Apple Watch
+                    </div>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={parseFile.isPending}
+                    className="flex-shrink-0"
+                  >
+                    {parseFile.isPending ? (
+                      <span className="flex items-center gap-1.5">
+                        <span className="w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                        분석 중
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1.5">
+                        <FileUp className="w-4 h-4" />
+                        파일 선택
+                      </span>
+                    )}
+                  </Button>
+                </div>
+                <div className="flex gap-2 mt-3">
+                  {["FIT", "GPX", "TCX"].map((fmt) => (
+                    <span key={fmt} className="px-2 py-0.5 rounded-full bg-background text-[10px] font-mono font-bold border">
+                      .{fmt.toLowerCase()}
+                    </span>
+                  ))}
+                  <span className="text-[10px] text-muted-foreground self-center ml-1">최대 10MB</span>
+                </div>
+
+                {importSource && (
+                  <div className="mt-3 flex items-center gap-2 p-2 rounded-lg bg-background border">
+                    <div
+                      className="w-2 h-2 rounded-full flex-shrink-0"
+                      style={{ backgroundColor: SOURCE_LABELS[importSource]?.color || "#6B7280" }}
+                    />
+                    <span className="text-xs font-bold" style={{ color: SOURCE_LABELS[importSource]?.color }}>
+                      {SOURCE_LABELS[importSource]?.label}
+                    </span>
+                    <span className="text-xs text-muted-foreground">데이터가 자동 입력되었습니다</span>
+                  </div>
+                )}
+              </div>
+
               {/* Workout type */}
               <div>
                 <Label className="mono-label mb-2 block">운동 종류</Label>
@@ -284,7 +410,12 @@ export default function Workouts() {
           <div className="text-5xl mb-4">🏃</div>
           <h3 className="font-bold text-lg mb-2">아직 운동 기록이 없습니다</h3>
           <p className="text-muted-foreground text-sm mb-4">첫 번째 운동을 기록해보세요!</p>
-          <Button onClick={() => setOpen(true)}>운동 기록 입력</Button>
+          <div className="flex gap-3 justify-center">
+            <Button onClick={() => setOpen(true)}>운동 기록 입력</Button>
+            <Button variant="outline" onClick={() => { setOpen(true); setTimeout(() => fileInputRef.current?.click(), 300); }}>
+              <Upload className="w-4 h-4 mr-2" />워치 데이터 불러오기
+            </Button>
+          </div>
         </div>
       )}
     </div>
