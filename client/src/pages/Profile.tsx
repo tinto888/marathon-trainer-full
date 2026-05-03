@@ -27,6 +27,7 @@ export default function Profile() {
 
   const meTyped = me as {
     avatarEmoji?: string; avatarColor?: string; avatarImageUrl?: string;
+    avatarCharacterId?: string; name?: string;
     height?: number; weight?: number; currentPace?: string;
     maxDistance?: number; trainingLevel?: string;
     targetFinishTime?: string; weeklyGoalKm?: number;
@@ -35,6 +36,8 @@ export default function Profile() {
   const [emoji, setEmoji] = useState("🏃");
   const [color, setColor] = useState("#06b6d4");
   const [avatarImageUrl, setAvatarImageUrl] = useState("");
+  const [avatarCharacterId, setAvatarCharacterId] = useState("");
+  const [nickname, setNickname] = useState("");
   const [height, setHeight] = useState("");
   const [weight, setWeight] = useState("");
   const [currentPace, setCurrentPace] = useState("");
@@ -48,6 +51,8 @@ export default function Profile() {
       setEmoji(meTyped.avatarEmoji || "🏃");
       setColor(meTyped.avatarColor || "#06b6d4");
       setAvatarImageUrl(meTyped.avatarImageUrl || "");
+      setAvatarCharacterId(meTyped.avatarCharacterId || "");
+      setNickname(meTyped.name || "");
       setHeight(meTyped.height?.toString() || "");
       setWeight(meTyped.weight?.toString() || "");
       setCurrentPace(meTyped.currentPace || "");
@@ -63,6 +68,8 @@ export default function Profile() {
       avatarEmoji: emoji,
       avatarColor: color,
       avatarImageUrl: avatarImageUrl || undefined,
+      avatarCharacterId: avatarCharacterId || undefined,
+      name: nickname || undefined,
       height: height ? parseFloat(height) : undefined,
       weight: weight ? parseFloat(weight) : undefined,
       currentPace: currentPace || undefined,
@@ -102,11 +109,15 @@ export default function Profile() {
 
         <AvatarPicker
           currentImageUrl={avatarImageUrl}
+          currentCharacterId={avatarCharacterId}
           currentEmoji={emoji}
           currentColor={color}
+          currentNickname={nickname}
           onImageChange={setAvatarImageUrl}
+          onCharacterChange={setAvatarCharacterId}
           onEmojiChange={setEmoji}
           onColorChange={setColor}
+          onNicknameChange={setNickname}
         />
       </div>
 

@@ -31,6 +31,7 @@ export default function Onboarding() {
   const [color, setColor] = useState("#06b6d4");
   const [avatarImageUrl, setAvatarImageUrl] = useState("");
   const [avatarCharacterId, setAvatarCharacterId] = useState("");
+  const [nickname, setNickname] = useState("");
 
   // Step 2: Body info
   const [height, setHeight] = useState("");
@@ -68,6 +69,7 @@ export default function Onboarding() {
         avatarColor: color,
         avatarImageUrl: avatarImageUrl || undefined,
         avatarCharacterId: avatarCharacterId || undefined,
+        name: nickname || undefined,
         height: height ? parseFloat(height) : undefined,
         weight: weight ? parseFloat(weight) : undefined,
         currentPace: currentPace || undefined,
@@ -111,7 +113,7 @@ export default function Onboarding() {
               <div className="mono-label mb-2">STEP 01 / 03</div>
               <h2 className="text-2xl font-black mb-1">아이디 아이콘 설정</h2>
               <p className="text-muted-foreground text-sm mb-6">
-                십이지신 동물 캐릭터를 선택하거나 본인 사진을 업로드하세요.
+                캐릭터를 고르고 닉네임을 설정하세요.
               </p>
 
               <AvatarPicker
@@ -119,10 +121,12 @@ export default function Onboarding() {
                 currentCharacterId={avatarCharacterId}
                 currentEmoji={emoji}
                 currentColor={color}
+                currentNickname={nickname}
                 onImageChange={setAvatarImageUrl}
                 onCharacterChange={setAvatarCharacterId}
                 onEmojiChange={setEmoji}
                 onColorChange={setColor}
+                onNicknameChange={setNickname}
               />
 
               <Button className="w-full mt-6" onClick={() => setStep(2)}>다음 →</Button>

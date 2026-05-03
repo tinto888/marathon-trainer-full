@@ -118,6 +118,8 @@ interface AvatarPickerProps {
   onCharacterChange?: (id: string) => void;
   onEmojiChange?: (emoji: string) => void;
   onColorChange?: (color: string) => void;
+  onNicknameChange?: (nickname: string) => void;
+  currentNickname?: string;
 }
 
 export function AvatarPicker({
@@ -129,11 +131,14 @@ export function AvatarPicker({
   onImageChange,
   onCharacterChange,
   onEmojiChange,
+  onNicknameChange,
+  currentNickname = "",
 }: AvatarPickerProps) {
   const [tab, setTab] = useState<"character" | "upload">("character");
   const [selectedCharId, setSelectedCharId] = useState<string | null>(currentCharacterId || null);
   const [uploading, setUploading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(currentImageUrl || null);
+  const [nickname, setNickname] = useState(currentNickname);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const uploadMutation = trpc.avatar.upload.useMutation({
@@ -208,7 +213,7 @@ export function AvatarPicker({
           )}
         >
           <Sparkles className="w-3.5 h-3.5" />
-          캐릭터 픽
+          고르기
         </button>
         <button
           onClick={() => setTab("upload")}
@@ -226,7 +231,7 @@ export function AvatarPicker({
 
       {/* Character Selection Tab */}
       {tab === "character" && (
-        <div>
+        <div className="space-y-3">
           <div className="grid grid-cols-6 gap-1.5">
             {ZODIAC_CHARACTERS.map((char) => (
               <button
@@ -234,7 +239,7 @@ export function AvatarPicker({
                 type="button"
                 onClick={() => handleCharacterSelect(char)}
                 className={cn(
-                  "relative flex flex-col items-center gap-0.5 p-1.5 rounded-xl border-2 transition-all hover:scale-105",
+                  "relative flex items-center justify-center p-1.5 rounded-xl border-2 transition-all hover:scale-105",
                   selectedCharId === char.id
                     ? "ring-2 ring-offset-1 shadow-md scale-105"
                     : "border-transparent bg-gray-50 hover:border-gray-200"
@@ -247,18 +252,35 @@ export function AvatarPicker({
                 title={`${char.name} — ${char.description}`}
               >
                 <div
-                  className="w-10 h-10 rounded-full overflow-hidden"
+                  className="w-11 h-11 rounded-full overflow-hidden"
                   style={{ backgroundColor: `${char.color}20` }}
                 >
                   <img src={char.url} alt={char.name} className="w-full h-full object-cover" loading="lazy" />
                 </div>
-                <span className="text-[10px] font-semibold text-gray-700 leading-none">{char.name}</span>
                 {selectedCharId === char.id && (
                   <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center text-white text-[8px] font-bold" style={{ backgroundColor: char.color }}>✓</div>
                 )}
               </button>
             ))}
           </div>
+          {/* 닉네임 입력 */}
+          {selectedCharId && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-mono text-muted-foreground">닉네임</label>
+              <input
+                type="text"
+                value={nickname}
+                onChange={(e) => {
+                  setNickname(e.target.value);
+                  onNicknameChange?.(e.target.value);
+                }}
+                placeholder="사용할 닉네임을 입력하세요"
+                maxLength={20}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-[var(--cyan)] focus:border-transparent placeholder:text-muted-foreground/50"
+              />
+              <p className="text-[10px] text-muted-foreground">다른 사용자에게 보여질 이름입니다 (1~20자)</p>
+            </div>
+          )}
         </div>
       )}
 
