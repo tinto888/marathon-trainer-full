@@ -3,10 +3,27 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { trpc } from "@/lib/trpc";
-import { useState } from "react";
+import React, { useState } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
 import { AvatarPicker } from "@/components/AvatarPicker";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Info } from "lucide-react";
+
+// 풀코스 페이스 가이드: 서브5(5:00:00) ~ 2:30:00까지 15분 단위
+const PACE_GUIDE = [
+  { finish: "5:00:00", label: "서브 5", pace: "7:06" },
+  { finish: "4:45:00", label: "4시간 45분", pace: "6:45" },
+  { finish: "4:30:00", label: "4시간 30분", pace: "6:24" },
+  { finish: "4:15:00", label: "4시간 15분", pace: "6:02" },
+  { finish: "4:00:00", label: "서브 4", pace: "5:41" },
+  { finish: "3:45:00", label: "3시간 45분", pace: "5:20" },
+  { finish: "3:30:00", label: "서브 3:30", pace: "4:58" },
+  { finish: "3:15:00", label: "3시간 15분", pace: "4:37" },
+  { finish: "3:00:00", label: "서브 3", pace: "4:16" },
+  { finish: "2:45:00", label: "2시간 45분", pace: "3:54" },
+  { finish: "2:30:00", label: "서브 2:30", pace: "3:33" },
+];
 
 const LEVELS = [
   { value: "beginner", label: "초급", desc: "주 1-2회, 5km 이하" },
@@ -140,6 +157,18 @@ export default function Onboarding() {
               <h2 className="text-2xl font-black mb-1">신체 정보 입력</h2>
               <p className="text-muted-foreground text-sm mb-8">AI 코치가 최적의 계획을 세우는 데 활용됩니다.</p>
 
+              {/* 닉네임 / 이름 */}
+              <div className="mb-4">
+                <Label className="mono-label mb-2 block">닉네임 / 이름</Label>
+                <Input
+                  placeholder="예: 러닝맨 홍길동"
+                  value={nickname}
+                  onChange={(e) => setNickname(e.target.value)}
+                  maxLength={20}
+                />
+                <p className="text-xs text-muted-foreground mt-1">다른 사용자에게 보여질 이름입니다</p>
+              </div>
+
               <div className="grid grid-cols-2 gap-4 mb-4">
                 <div>
                   <Label className="mono-label mb-2 block">키 (cm)</Label>
@@ -152,7 +181,48 @@ export default function Onboarding() {
               </div>
 
               <div className="mb-4">
-                <Label className="mono-label mb-2 block">목표 페이스 (mm:ss/km)</Label>
+                <div className="flex items-center gap-2 mb-2">
+                  <Label className="mono-label">목표 페이스 (mm:ss/km)</Label>
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded-full border border-[var(--cyan)] text-[var(--cyan)] hover:bg-[var(--cyan)]/10 transition-colors"
+                      >
+                        <Info className="w-3 h-3" />
+                        풀코스 페이스 확인하기
+                      </button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-md">
+                      <DialogHeader>
+                        <DialogTitle className="text-lg font-black">풀코스(42.195km) 페이스 가이드</DialogTitle>
+                      </DialogHeader>
+                      <div className="mt-2">
+                        <div className="grid grid-cols-3 gap-0 text-xs font-mono">
+                          <div className="px-3 py-2 bg-[var(--cyan)] text-white font-bold rounded-tl-lg">완주 목표</div>
+                          <div className="px-3 py-2 bg-[var(--cyan)] text-white font-bold">페이스/km</div>
+                          <div className="px-3 py-2 bg-[var(--cyan)] text-white font-bold rounded-tr-lg">완주 시간</div>
+                          {PACE_GUIDE.map((row, i) => (
+                            <React.Fragment key={i}>
+                              <div key={`l-${i}`} className={`px-3 py-2 font-semibold ${i % 2 === 0 ? "bg-gray-50" : "bg-white"} ${i === PACE_GUIDE.length - 1 ? "rounded-bl-lg" : ""}`}>
+                                {row.label}
+                              </div>
+                              <div key={`p-${i}`} className={`px-3 py-2 text-[var(--cyan)] font-bold ${i % 2 === 0 ? "bg-gray-50" : "bg-white"}`}>
+                                {row.pace}
+                              </div>
+                              <div key={`f-${i}`} className={`px-3 py-2 ${i % 2 === 0 ? "bg-gray-50" : "bg-white"} ${i === PACE_GUIDE.length - 1 ? "rounded-br-lg" : ""}`}>
+                                {row.finish}
+                              </div>
+                            </React.Fragment>
+                          ))}
+                        </div>
+                        <p className="text-[10px] text-muted-foreground mt-3 text-center">
+                          * 풀 마라톤(42.195km) 기준 균일 페이스 계산
+                        </p>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                </div>
                 <Input placeholder="예: 5:30" value={currentPace} onChange={(e) => setCurrentPace(e.target.value)} />
                 <p className="text-xs text-muted-foreground mt-1">1km를 달리는 데 걸리는 시간 (분:초)</p>
               </div>
