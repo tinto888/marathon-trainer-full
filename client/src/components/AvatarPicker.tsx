@@ -208,7 +208,7 @@ export function AvatarPicker({
           )}
         >
           <Sparkles className="w-3.5 h-3.5" />
-          십이지신 캐릭터
+          캐릭터 픽
         </button>
         <button
           onClick={() => setTab("upload")}
@@ -226,82 +226,38 @@ export function AvatarPicker({
 
       {/* Character Selection Tab */}
       {tab === "character" && (
-        <div className="space-y-3">
-          {/* 십이지신 섹션 */}
-          <div>
-            <p className="text-xs font-mono text-muted-foreground mb-2 flex items-center gap-1">
-              <span>🐾</span> 십이지신 (12간지)
-            </p>
-            <div className="grid grid-cols-6 gap-1.5">
-              {ZODIAC_CHARACTERS.slice(0, 12).map((char) => (
-                <button
-                  key={char.id}
-                  type="button"
-                  onClick={() => handleCharacterSelect(char)}
-                  className={cn(
-                    "relative flex flex-col items-center gap-0.5 p-1.5 rounded-xl border-2 transition-all hover:scale-105",
-                    selectedCharId === char.id
-                      ? "ring-2 ring-offset-1 shadow-md scale-105"
-                      : "border-transparent bg-gray-50 hover:border-gray-200"
-                  )}
-                  style={
-                    selectedCharId === char.id
-                      ? { borderColor: char.color, backgroundColor: `${char.color}18` }
-                      : {}
-                  }
-                  title={`${char.name} — ${char.description}`}
+        <div>
+          <div className="grid grid-cols-6 gap-1.5">
+            {ZODIAC_CHARACTERS.map((char) => (
+              <button
+                key={char.id}
+                type="button"
+                onClick={() => handleCharacterSelect(char)}
+                className={cn(
+                  "relative flex flex-col items-center gap-0.5 p-1.5 rounded-xl border-2 transition-all hover:scale-105",
+                  selectedCharId === char.id
+                    ? "ring-2 ring-offset-1 shadow-md scale-105"
+                    : "border-transparent bg-gray-50 hover:border-gray-200"
+                )}
+                style={
+                  selectedCharId === char.id
+                    ? { borderColor: char.color, backgroundColor: `${char.color}18` }
+                    : {}
+                }
+                title={`${char.name} — ${char.description}`}
+              >
+                <div
+                  className="w-10 h-10 rounded-full overflow-hidden"
+                  style={{ backgroundColor: `${char.color}20` }}
                 >
-                  <div
-                    className="w-10 h-10 rounded-full overflow-hidden"
-                    style={{ backgroundColor: `${char.color}20` }}
-                  >
-                    <img src={char.url} alt={char.name} className="w-full h-full object-cover" loading="lazy" />
-                  </div>
-                  <span className="text-[10px] font-semibold text-gray-700 leading-none">{char.name}</span>
-                  {selectedCharId === char.id && (
-                    <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center text-white text-[8px] font-bold" style={{ backgroundColor: char.color }}>✓</div>
-                  )}
-                </button>
-              ))}
-            </div>
-          </div>
-          {/* 추가 귀여운 동물 섹션 */}
-          <div>
-            <p className="text-xs font-mono text-muted-foreground mb-2 flex items-center gap-1">
-              <span>✨</span> 귀여운 동물
-            </p>
-            <div className="grid grid-cols-6 gap-1.5">
-              {ZODIAC_CHARACTERS.slice(12).map((char) => (
-                <button
-                  key={char.id}
-                  type="button"
-                  onClick={() => handleCharacterSelect(char)}
-                  className={cn(
-                    "relative flex flex-col items-center gap-0.5 p-1.5 rounded-xl border-2 transition-all hover:scale-105",
-                    selectedCharId === char.id
-                      ? "ring-2 ring-offset-1 shadow-md scale-105"
-                      : "border-transparent bg-gray-50 hover:border-gray-200"
-                  )}
-                  style={
-                    selectedCharId === char.id
-                      ? { borderColor: char.color, backgroundColor: `${char.color}18` }
-                      : {}
-                  }
-                  title={`${char.name} — ${char.description}`}
-                >
-                  <div
-                    className="w-10 h-10 rounded-full overflow-hidden"
-                    style={{ backgroundColor: `${char.color}20` }}
-                  >
-                    <img src={char.url} alt={char.name} className="w-full h-full object-cover" loading="lazy" />
-                  </div>
-                  <span className="text-[10px] font-semibold text-gray-700 leading-none">{char.name}</span>
-                  {selectedCharId === char.id && (
-                    <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center text-white text-[8px] font-bold" style={{ backgroundColor: char.color }}>✓</div>
-                  )}
-                </button>
-              ))}
-            </div>
+                  <img src={char.url} alt={char.name} className="w-full h-full object-cover" loading="lazy" />
+                </div>
+                <span className="text-[10px] font-semibold text-gray-700 leading-none">{char.name}</span>
+                {selectedCharId === char.id && (
+                  <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center text-white text-[8px] font-bold" style={{ backgroundColor: char.color }}>✓</div>
+                )}
+              </button>
+            ))}
           </div>
         </div>
       )}
