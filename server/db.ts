@@ -208,6 +208,20 @@ export async function getWorkoutById(workoutId: number, userId: number) {
   return result.length > 0 ? result[0] : null;
 }
 
+export async function updateWorkout(
+  workoutId: number,
+  userId: number,
+  data: Partial<Omit<InsertWorkout, "id" | "userId" | "createdAt">>
+) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db
+    .update(workouts)
+    .set(data)
+    .where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId)));
+  return { success: true };
+}
+
 export async function deleteWorkout(workoutId: number, userId: number) {
   const db = await getDb();
   if (!db) return;

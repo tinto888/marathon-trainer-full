@@ -1,0 +1,1 @@
+ALTER TABLE `workouts` ADD `customType` varchar(64);

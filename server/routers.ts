@@ -15,6 +15,7 @@ import {
   createWorkout,
   deleteRace,
   deleteWorkout,
+  updateWorkout,
   getAllTrainingPlans,
   getAllUsersPublic,
   getActiveTrainingPlan,
@@ -185,6 +186,7 @@ const workoutRouter = router({
         calories: z.number().optional(),
         elevationGain: z.number().optional(),
         notes: z.string().optional(),
+        customType: z.string().optional(),
         isPublic: z.boolean().optional(),
         trackpoints: z.array(z.object({
           timestamp: z.string().optional(),
@@ -211,6 +213,7 @@ const workoutRouter = router({
         calories: workoutData.calories,
         elevationGain: workoutData.elevationGain,
         notes: workoutData.notes,
+        customType: workoutData.customType,
         isPublic: workoutData.isPublic ?? true,
       });
       // Save trackpoints if provided
@@ -232,6 +235,32 @@ const workoutRouter = router({
       return { success: true };
     }),
 
+  update: protectedProcedure
+    .input(
+      z.object({
+        id: z.number(),
+        workoutType: z.enum([
+          "running", "cycling", "swimming", "strength", "yoga", "walking", "other",
+        ]).optional(),
+        workoutDate: z.string().optional(),
+        distanceKm: z.number().optional().nullable(),
+        durationMin: z.number().optional(),
+        avgPace: z.string().optional().nullable(),
+        avgHeartRate: z.number().optional().nullable(),
+        calories: z.number().optional().nullable(),
+        elevationGain: z.number().optional().nullable(),
+        notes: z.string().optional().nullable(),
+        customType: z.string().optional().nullable(),
+        isPublic: z.boolean().optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const { id, workoutDate, ...rest } = input;
+      const updateData: Record<string, unknown> = { ...rest };
+      if (workoutDate) updateData.workoutDate = new Date(workoutDate);
+      await updateWorkout(id, ctx.user.id, updateData as any);
+      return { success: true };
+    }),
   delete: protectedProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ ctx, input }) => {

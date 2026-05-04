@@ -8,7 +8,7 @@ import React, { useState, useRef, useMemo } from "react";
 import { toast } from "sonner";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isSameMonth, addMonths, subMonths, startOfWeek, endOfWeek } from "date-fns";
 import { ko } from "date-fns/locale";
-import { Trash2, Plus, Upload, Watch, FileUp, HelpCircle, X, List, CalendarDays, ChevronLeft, ChevronRight, Eye } from "lucide-react";
+import { Trash2, Plus, Upload, Watch, FileUp, HelpCircle, X, List, CalendarDays, ChevronLeft, ChevronRight, Eye, Pencil } from "lucide-react";
 import { useLocation } from "wouter";
 
 const WORKOUT_TYPES = [
@@ -51,6 +51,49 @@ export default function Workouts() {
       toast.success("기록이 삭제되었습니다.");
     },
   });
+  const updateWorkout = trpc.workout.update.useMutation({
+    onSuccess: () => {
+      utils.workout.list.invalidate();
+      utils.workout.inRange.invalidate();
+      setEditOpen(false);
+      setEditingWorkout(null);
+      toast.success("운동 기록이 수정되었습니다.");
+    },
+    onError: () => toast.error("수정 중 오류가 발생했습니다."),
+  });
+  const openEdit = (w: any) => {
+    setEditingWorkout(w);
+    setEditWorkoutType(w.workoutType as WorkoutType);
+    setEditCustomType(w.customType || "");
+    setEditDate(w.workoutDate ? new Date(w.workoutDate).toISOString().split("T")[0] : "");
+    setEditDistanceKm(w.distanceKm?.toString() || "");
+    setEditDurationMin(w.durationMin?.toString() || "");
+    setEditAvgPace(w.avgPace || "");
+    setEditAvgHeartRate(w.avgHeartRate?.toString() || "");
+    setEditCalories(w.calories?.toString() || "");
+    setEditElevationGain(w.elevationGain?.toString() || "");
+    setEditNotes(w.notes || "");
+    setEditIsPublic(w.isPublic ?? true);
+    setEditOpen(true);
+  };
+  const handleEditSubmit = () => {
+    if (!editingWorkout) return;
+    if (!editDurationMin) { toast.error("운동 시간을 입력해주세요."); return; }
+    updateWorkout.mutate({
+      id: editingWorkout.id,
+      workoutType: editWorkoutType,
+      workoutDate: new Date(editDate).toISOString(),
+      distanceKm: editDistanceKm ? parseFloat(editDistanceKm) : null,
+      durationMin: parseFloat(editDurationMin),
+      avgPace: editAvgPace || null,
+      avgHeartRate: editAvgHeartRate ? parseInt(editAvgHeartRate) : null,
+      calories: editCalories ? parseInt(editCalories) : null,
+      elevationGain: editElevationGain ? parseFloat(editElevationGain) : null,
+      notes: editNotes || null,
+      customType: editWorkoutType === "other" ? (editCustomType || null) : null,
+      isPublic: editIsPublic,
+    });
+  };
   const parseFile = trpc.workout.parseFile.useMutation({
     onError: (err) => toast.error(`파일 파싱 실패: ${err.message}`),
   });
@@ -69,16 +112,32 @@ export default function Workouts() {
   const [importSource, setImportSource] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState(false);
   const [parsedTrackpoints, setParsedTrackpoints] = useState<any[]>([]);
+  const [customType, setCustomType] = useState("");
   const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
   const [calMonth, setCalMonth] = useState(new Date());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [, navigate] = useLocation();
+  // Edit state
+  const [editOpen, setEditOpen] = useState(false);
+  const [editingWorkout, setEditingWorkout] = useState<any>(null);
+  const [editWorkoutType, setEditWorkoutType] = useState<WorkoutType>("running");
+  const [editCustomType, setEditCustomType] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editDistanceKm, setEditDistanceKm] = useState("");
+  const [editDurationMin, setEditDurationMin] = useState("");
+  const [editAvgPace, setEditAvgPace] = useState("");
+  const [editAvgHeartRate, setEditAvgHeartRate] = useState("");
+  const [editCalories, setEditCalories] = useState("");
+  const [editElevationGain, setEditElevationGain] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const [editIsPublic, setEditIsPublic] = useState(true);
 
   const resetForm = () => {
     setWorkoutType("running");
     setWorkoutDate(new Date().toISOString().split("T")[0]);
     setDistanceKm(""); setDurationMin(""); setAvgPace("");
     setAvgHeartRate(""); setCalories(""); setElevationGain(""); setNotes("");
+    setCustomType("");
     setImportSource(null);
     setParsedTrackpoints([]);
   };
@@ -158,6 +217,7 @@ export default function Workouts() {
       calories: calories ? parseInt(calories) : undefined,
       elevationGain: elevationGain ? parseFloat(elevationGain) : undefined,
       notes: notes || undefined,
+      customType: workoutType === "other" ? (customType || undefined) : undefined,
       isPublic,
       trackpoints: parsedTrackpoints.length > 0 ? parsedTrackpoints : undefined,
     });
@@ -375,8 +435,17 @@ export default function Workouts() {
                     </button>
                   ))}
                 </div>
+                {workoutType === "other" && (
+                  <div className="mt-2">
+                    <Input
+                      placeholder="운동 종류 이름을 입력하세요 (예: 필라테스, 테니스, 배드민턴...)"
+                      value={customType}
+                      onChange={(e) => setCustomType(e.target.value)}
+                      maxLength={64}
+                    />
+                  </div>
+                )}
               </div>
-
               {/* Date */}
               <div>
                 <Label className="mono-label mb-2 block">날짜</Label>
@@ -531,7 +600,11 @@ export default function Workouts() {
                   <div className="flex items-center gap-3">
                     <div className="text-3xl">{typeInfo?.icon}</div>
                     <div>
-                      <div className="font-bold">{typeInfo?.label}</div>
+                      <div className="font-bold">
+                        {w.workoutType === "other" && (w as any).customType
+                          ? (w as any).customType
+                          : typeInfo?.label}
+                      </div>
                       <div className="mono-label">
                         {format(new Date(w.workoutDate), "yyyy년 M월 d일 EEEE", { locale: ko })}
                       </div>
@@ -546,8 +619,15 @@ export default function Workouts() {
                       <Eye className="w-4 h-4" />
                     </button>
                     <button
+                      onClick={(e) => { e.stopPropagation(); openEdit(w); }}
+                      className="text-muted-foreground hover:text-blue-400 transition-colors p-1"
+                      title="수정">
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button
                       onClick={(e) => { e.stopPropagation(); deleteWorkout.mutate({ id: w.id }); }}
-                      className="text-muted-foreground hover:text-destructive transition-colors p-1">
+                      className="text-muted-foreground hover:text-destructive transition-colors p-1"
+                      title="삭제">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
@@ -610,6 +690,105 @@ export default function Workouts() {
           </div>
         </div>
       ) : null}
+
+      {/* Edit Workout Dialog */}
+      <Dialog open={editOpen} onOpenChange={(o) => { setEditOpen(o); if (!o) setEditingWorkout(null); }}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>운동 기록 수정</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            {/* Workout type */}
+            <div>
+              <Label className="mono-label mb-2 block">운동 종류</Label>
+              <div className="grid grid-cols-4 gap-2">
+                {WORKOUT_TYPES.map((t) => (
+                  <button key={t.value}
+                    onClick={() => setEditWorkoutType(t.value)}
+                    className={`p-2 rounded-lg border-2 text-center transition-all ${editWorkoutType === t.value ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"}`}>
+                    <div className="text-xl">{t.icon}</div>
+                    <div className="text-xs mt-1 font-medium">{t.label}</div>
+                  </button>
+                ))}
+              </div>
+              {editWorkoutType === "other" && (
+                <div className="mt-2">
+                  <Input
+                    placeholder="운동 종류 이름을 입력하세요 (예: 필라테스, 테니스, 배드민턴...)"
+                    value={editCustomType}
+                    onChange={(e) => setEditCustomType(e.target.value)}
+                    maxLength={64}
+                  />
+                </div>
+              )}
+            </div>
+            {/* Date */}
+            <div>
+              <Label className="mono-label mb-2 block">날짜</Label>
+              <Input type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} />
+            </div>
+            {/* Distance & Duration */}
+            <div className="grid grid-cols-2 gap-3">
+              {["running","cycling","swimming","walking"].includes(editWorkoutType) && (
+                <div>
+                  <Label className="mono-label mb-2 block">거리 (km)</Label>
+                  <Input type="number" step="0.01" placeholder="10.0" value={editDistanceKm}
+                    onChange={(e) => setEditDistanceKm(e.target.value)} />
+                </div>
+              )}
+              <div className={["running","cycling","swimming","walking"].includes(editWorkoutType) ? "" : "col-span-2"}>
+                <Label className="mono-label mb-2 block">시간 (분)</Label>
+                <Input type="number" placeholder="60" value={editDurationMin}
+                  onChange={(e) => setEditDurationMin(e.target.value)} />
+              </div>
+            </div>
+            {/* Pace */}
+            {editWorkoutType === "running" && (
+              <div>
+                <Label className="mono-label mb-2 block">페이스 (mm:ss/km)</Label>
+                <Input placeholder="5:30" value={editAvgPace} onChange={(e) => setEditAvgPace(e.target.value)} />
+              </div>
+            )}
+            {/* HR & Calories */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="mono-label mb-2 block">평균 심박수 (bpm)</Label>
+                <Input type="number" placeholder="150" value={editAvgHeartRate}
+                  onChange={(e) => setEditAvgHeartRate(e.target.value)} />
+              </div>
+              <div>
+                <Label className="mono-label mb-2 block">칼로리 (kcal)</Label>
+                <Input type="number" placeholder="500" value={editCalories}
+                  onChange={(e) => setEditCalories(e.target.value)} />
+              </div>
+            </div>
+            {/* Elevation */}
+            <div>
+              <Label className="mono-label mb-2 block">고도 상승 (m)</Label>
+              <Input type="number" placeholder="100" value={editElevationGain}
+                onChange={(e) => setEditElevationGain(e.target.value)} />
+            </div>
+            {/* Notes */}
+            <div>
+              <Label className="mono-label mb-2 block">메모</Label>
+              <Textarea placeholder="오늘 운동 소감..." value={editNotes}
+                onChange={(e) => setEditNotes(e.target.value)} rows={3} />
+            </div>
+            {/* Public toggle */}
+            <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
+              <input type="checkbox" id="editIsPublic" checked={editIsPublic}
+                onChange={(e) => setEditIsPublic(e.target.checked)}
+                className="w-4 h-4 accent-primary" />
+              <label htmlFor="editIsPublic" className="text-sm cursor-pointer">
+                소셜 피드에 공개
+              </label>
+            </div>
+            <Button className="w-full" onClick={handleEditSubmit} disabled={updateWorkout.isPending}>
+              {updateWorkout.isPending ? "저장 중..." : "수정 저장"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

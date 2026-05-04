@@ -79,6 +79,7 @@ export const workouts = mysqlTable("workouts", {
   calories: int("calories"),
   elevationGain: float("elevationGain"), // meters
   notes: text("notes"),
+  customType: varchar("customType", { length: 64 }), // '기타' 선택 시 사용자 지정 명칭
   isPublic: boolean("isPublic").default(true),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
