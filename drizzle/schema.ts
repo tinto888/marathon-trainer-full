@@ -129,3 +129,30 @@ export const chatMessages = mysqlTable("chatMessages", {
 
 export type ChatMessage = typeof chatMessages.$inferSelect;
 export type InsertChatMessage = typeof chatMessages.$inferInsert;
+
+// Friendships
+export const friendships = mysqlTable("friendships", {
+  id: int("id").autoincrement().primaryKey(),
+  requesterId: int("requesterId").notNull(),
+  addresseeId: int("addresseeId").notNull(),
+  status: mysqlEnum("status", ["pending", "accepted", "rejected"]).default("pending").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Friendship = typeof friendships.$inferSelect;
+export type InsertFriendship = typeof friendships.$inferInsert;
+
+// Workout Analysis Chats (AI 운동 분석 대화)
+export const workoutAnalysisChats = mysqlTable("workoutAnalysisChats", {
+  id: int("id").autoincrement().primaryKey(),
+  workoutId: int("workoutId").notNull(),
+  userId: int("userId").notNull(),
+  messages: json("messages").notNull(), // Array of {role, content}
+  messageCount: int("messageCount").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type WorkoutAnalysisChat = typeof workoutAnalysisChats.$inferSelect;
+export type InsertWorkoutAnalysisChat = typeof workoutAnalysisChats.$inferInsert;

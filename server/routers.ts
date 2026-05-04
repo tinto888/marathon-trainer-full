@@ -28,8 +28,16 @@ import {
   getWorkoutById,
   getWorkoutsByUser,
   getWorkoutsByUserInRange,
+  areFriends,
+  getFriendWorkoutsByMonth,
+  getFriends,
+  getPendingFriendRequests,
+  getOrCreateAnalysisChat,
+  respondFriendRequest,
   saveChatMessage,
   saveTrackpoints,
+  sendFriendRequest,
+  updateAnalysisChat,
   updateRace,
   updateUserProfile,
 } from "./db";
@@ -280,10 +288,26 @@ const socialRouter = router({
     .query(async ({ input }) => {
       return getLeaderboard(new Date(input.from), new Date(input.to));
     }),
-
   users: publicProcedure.query(async () => {
     return getAllUsersPublic();
   }),
+  friends: protectedProcedure.query(async ({ ctx }) => {
+    return getFriends(ctx.user.id);
+  }),
+  pendingRequests: protectedProcedure.query(async ({ ctx }) => {
+    return getPendingFriendRequests(ctx.user.id);
+  }),
+  sendFriendRequest: protectedProcedure
+    .input(z.object({ addresseeId: z.number() }))
+    .mutation(async ({ ctx, input }) => {
+      if (ctx.user.id === input.addresseeId) throw new TRPCError({ code: "BAD_REQUEST", message: "자기 자신에게 친구 요청을 보낼 수 없습니다." });
+      return sendFriendRequest(ctx.user.id, input.addresseeId);
+    }),
+  respondFriendRequest: protectedProcedure
+    .input(z.object({ friendshipId: z.number(), status: z.enum(["accepted", "rejected"]) }))
+    .mutation(async ({ ctx, input }) => {
+      return respondFriendRequest(input.friendshipId, ctx.user.id, input.status);
+    }),
   compare: protectedProcedure
     .input(z.object({
       otherUserId: z.number(),
@@ -291,12 +315,25 @@ const socialRouter = router({
       to: z.string(),
     }))
     .query(async ({ ctx, input }) => {
+      const isFriend = await areFriends(ctx.user.id, input.otherUserId);
+      if (!isFriend) throw new TRPCError({ code: "FORBIDDEN", message: "친구 관계인 사용자만 기록을 비교할 수 있습니다." });
       return getUserWorkoutStats(
         ctx.user.id,
         input.otherUserId,
         new Date(input.from),
         new Date(input.to)
       );
+    }),
+  calendarCompare: protectedProcedure
+    .input(z.object({ otherUserId: z.number(), year: z.number(), month: z.number() }))
+    .query(async ({ ctx, input }) => {
+      const isFriend = await areFriends(ctx.user.id, input.otherUserId);
+      if (!isFriend) throw new TRPCError({ code: "FORBIDDEN", message: "친구 관계인 사용자만 비교할 수 있습니다." });
+      const [myWorkouts, friendWorkouts] = await Promise.all([
+        getFriendWorkoutsByMonth(ctx.user.id, input.year, input.month),
+        getFriendWorkoutsByMonth(input.otherUserId, input.year, input.month),
+      ]);
+      return { myWorkouts, friendWorkouts };
     }),
 });
 
@@ -494,6 +531,117 @@ const notificationRouter = router({
     }),
 });
 
+// ── Workout Analysis Router ────────────────────────────────────────────────
+const MAX_ANALYSIS_MESSAGES = 20;
+
+const analysisRouter = router({
+  getOrCreate: protectedProcedure
+    .input(z.object({ workoutId: z.number() }))
+    .query(async ({ ctx, input }) => {
+      return getOrCreateAnalysisChat(input.workoutId, ctx.user.id);
+    }),
+  analyze: protectedProcedure
+    .input(z.object({ workoutId: z.number() }))
+    .mutation(async ({ ctx, input }) => {
+      const chat = await getOrCreateAnalysisChat(input.workoutId, ctx.user.id);
+      const messages = (chat.messages as { role: string; content: string }[]) || [];
+      if (messages.length > 0) return chat;
+
+      const workout = await getWorkoutById(input.workoutId, ctx.user.id);
+      if (!workout) throw new TRPCError({ code: "NOT_FOUND" });
+
+      const recentWorkouts = await getWorkoutsByUser(ctx.user.id, 6);
+      const prevWorkouts = recentWorkouts.filter(w => w.id !== input.workoutId).slice(0, 5);
+
+      const systemPrompt = "당신은 전문 마라톤 코치입니다. 운동 데이터를 분석하여 선수에게 도움이 되는 피드백을 제공합니다.\n" +
+        "분석 시 다음 항목을 반드시 포함하세요:\n" +
+        "1. 심박수 분석 (평균/최대 심박수 평가, 훈련 강도 존 분석)\n" +
+        "2. 페이스 분석 (목표 페이스 대비 실제 페이스, 페이스 일관성)\n" +
+        "3. 이전 기록과의 비교 (향상/저하 여부)\n" +
+        "4. 목표 달성 여부 평가\n" +
+        "5. 개선 제안 (구체적인 훈련 팁)\n" +
+        "응답은 한국어로, 친근하고 격려하는 톤으로 작성하세요. 대화는 최대 " + MAX_ANALYSIS_MESSAGES + "회로 제한됩니다.";
+
+      const prevSummary = prevWorkouts.length > 0
+        ? prevWorkouts.map((w, i) => {
+            const d = w.workoutDate instanceof Date ? w.workoutDate.toLocaleDateString() : String(w.workoutDate);
+            return `[${i+1}] ${d} - ${w.distanceKm || 0}km, ${w.durationMin}분, 페이스 ${w.avgPace || "-"}, 심박 ${w.avgHeartRate || "-"}bpm`;
+          }).join("\n")
+        : "이전 기록 없음";
+
+      const workoutDate = workout.workoutDate instanceof Date ? workout.workoutDate.toLocaleDateString() : String(workout.workoutDate);
+
+      const userMessage = "오늘 운동 기록을 분석해주세요.\n\n" +
+        "## 오늘 운동\n" +
+        `- 종류: ${workout.workoutType}\n` +
+        `- 날짜: ${workoutDate}\n` +
+        `- 거리: ${workout.distanceKm || "미기록"}km\n` +
+        `- 시간: ${workout.durationMin}분\n` +
+        `- 평균 페이스: ${workout.avgPace || "미기록"}/km\n` +
+        `- 평균 심박수: ${workout.avgHeartRate || "미기록"}bpm\n` +
+        `- 칼로리: ${workout.calories || "미기록"}kcal\n` +
+        `- 고도 상승: ${workout.elevationGain || "미기록"}m\n\n` +
+        "## 최근 운동 기록 (비교용)\n" +
+        prevSummary + "\n\n" +
+        "## 사용자 목표\n" +
+        `- 목표 페이스: ${ctx.user.currentPace || "미설정"}/km\n` +
+        `- 훈련 수준: ${ctx.user.trainingLevel || "미설정"}`;
+
+      const aiMessages = [
+        { role: "system" as const, content: systemPrompt },
+        { role: "user" as const, content: userMessage },
+      ];
+
+      const response = await invokeLLM({ messages: aiMessages });
+      const aiContent = response.choices[0]?.message?.content || "분석을 완료할 수 없습니다.";
+
+      const newMessages = [
+        { role: "user", content: userMessage },
+        { role: "assistant", content: aiContent },
+      ];
+
+      const saveable1 = newMessages.map(m => ({ role: m.role, content: String(m.content) }));
+      await updateAnalysisChat(chat.id, saveable1, 2);
+      return { ...chat, messages: newMessages, messageCount: 2 };
+    }),
+  chat: protectedProcedure
+    .input(z.object({ workoutId: z.number(), message: z.string().min(1).max(500) }))
+    .mutation(async ({ ctx, input }) => {
+      const chat = await getOrCreateAnalysisChat(input.workoutId, ctx.user.id);
+      const messages = (chat.messages as { role: string; content: string }[]) || [];
+
+      if (chat.messageCount >= MAX_ANALYSIS_MESSAGES) {
+        throw new TRPCError({ code: "FORBIDDEN", message: `대화는 최대 ${MAX_ANALYSIS_MESSAGES}회로 제한됩니다.` });
+      }
+
+      const workout = await getWorkoutById(input.workoutId, ctx.user.id);
+      if (!workout) throw new TRPCError({ code: "NOT_FOUND" });
+
+      const systemPrompt = "당신은 전문 마라톤 코치입니다. 이전 운동 분석 대화를 이어서 진행합니다.\n" +
+        "응답은 한국어로, 친근하고 격려하는 톤으로 작성하세요.\n" +
+        `현재 대화 횟수: ${chat.messageCount + 2}/${MAX_ANALYSIS_MESSAGES}회`;
+
+      const aiMessages = [
+        { role: "system" as const, content: systemPrompt },
+        ...messages.map(m => ({ role: m.role as "user" | "assistant", content: m.content })),
+        { role: "user" as const, content: input.message },
+      ];
+
+      const response = await invokeLLM({ messages: aiMessages });
+      const aiContent = response.choices[0]?.message?.content || "응답을 생성할 수 없습니다.";
+
+      const newMessages = [
+        ...messages,
+        { role: "user", content: input.message },
+        { role: "assistant", content: aiContent },
+      ];
+      const newCount = chat.messageCount + 2;
+      const saveable2 = newMessages.map(m => ({ role: m.role, content: String(m.content) }));
+      await updateAnalysisChat(chat.id, saveable2, newCount);
+      return { messages: newMessages, messageCount: newCount, maxMessages: MAX_ANALYSIS_MESSAGES };
+    }),
+});
+
 // ── App Router ─────────────────────────────────────────────────────────────
 export const appRouter = router({
   system: systemRouter,
@@ -513,6 +661,7 @@ export const appRouter = router({
   trainingPlan: trainingPlanRouter,
   coach: coachRouter,
   notification: notificationRouter,
+  analysis: analysisRouter,
 });
 
 export type AppRouter = typeof appRouter;

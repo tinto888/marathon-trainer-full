@@ -9,7 +9,9 @@ import {
   Tooltip, ResponsiveContainer, ReferenceLine,
 } from "recharts";
 import { MapView } from "@/components/Map";
-import { useRef, useCallback, useMemo } from "react";
+import { useRef, useCallback, useMemo, useState, useEffect } from "react";
+import { Bot, Send } from "lucide-react";
+import { Input } from "@/components/ui/input";
 
 const WORKOUT_TYPES: Record<string, { label: string; icon: string }> = {
   running: { label: "러닝", icon: "🏃" },
@@ -435,6 +437,160 @@ export default function WorkoutDetail() {
             워치 파일(GPX/TCX/FIT)을 업로드하면 심박수, 고도, 페이스 차트와 GPS 경로 지도를 볼 수 있습니다.
           </p>
         </div>
+      )}
+
+      {/* AI Analysis Chat */}
+      <AIAnalysisPanel workoutId={workoutId} />
+    </div>
+  );
+}
+
+// ── AI Analysis Panel ─────────────────────────────────────────────────────
+function AIAnalysisPanel({ workoutId }: { workoutId: number }) {
+  const [userInput, setUserInput] = useState("");
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const { data: chatData, refetch, isLoading: chatLoading, error: chatError } = trpc.analysis.getOrCreate.useQuery(
+    { workoutId },
+    { enabled: workoutId > 0 }
+  );
+
+  const analyzeMutation = trpc.analysis.analyze.useMutation({
+    onSuccess: () => { setIsAnalyzing(false); refetch(); },
+    onError: (err) => { setIsAnalyzing(false); console.error("AI 분석 오류:", err.message); },
+  });
+
+  const chatMutation = trpc.analysis.chat.useMutation({
+    onSuccess: () => { setUserInput(""); refetch(); },
+    onError: (err) => { console.error("AI 대화 오류:", err.message); },
+  });
+
+  const messages = (chatData?.messages as { role: string; content: string }[]) || [];
+  const messageCount = chatData?.messageCount || 0;
+  const MAX_MESSAGES = 20;
+  const isLimitReached = messageCount >= MAX_MESSAGES;
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages.length]);
+
+  const handleAnalyze = () => {
+    setIsAnalyzing(true);
+    analyzeMutation.mutate({ workoutId });
+  };
+
+  const handleSend = () => {
+    if (!userInput.trim() || isLimitReached) return;
+    chatMutation.mutate({ workoutId, message: userInput.trim() });
+  };
+
+  return (
+    <div className="blueprint-card mt-6">
+      <div className="p-4 border-b border-border flex items-center justify-between">
+        <div>
+          <div className="mono-label mb-1">AI COACH</div>
+          <h3 className="font-bold flex items-center gap-2">
+            <Bot className="w-4 h-4 text-cyan-400" />
+            AI 운동 분석
+          </h3>
+        </div>
+        <div className="text-xs text-muted-foreground mono-label">
+          {messageCount}/{MAX_MESSAGES} 대화
+        </div>
+      </div>
+
+      {chatLoading ? (
+        <div className="p-6 text-center">
+          <div className="w-6 h-6 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto" />
+        </div>
+      ) : chatError ? (
+        <div className="p-6 text-center">
+          <p className="text-sm text-red-400">분석 데이터를 불러오는 중 오류가 발생했습니다.</p>
+        </div>
+      ) : messages.length === 0 ? (
+        <div className="p-6 text-center">
+          <div className="text-4xl mb-3">🤖</div>
+          <p className="text-sm text-muted-foreground mb-4">
+            AI 코치가 심박수, 페이스, 이전 기록을 분석하여 목표 달성 여부와 개선 방향을 알려드립니다.
+          </p>
+          <button
+            onClick={handleAnalyze}
+            disabled={isAnalyzing || analyzeMutation.isPending}
+            className="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-600 text-white text-sm font-bold transition-colors disabled:opacity-50 flex items-center gap-2 mx-auto"
+          >
+            {isAnalyzing || analyzeMutation.isPending ? (
+              <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />분석 중...</>
+            ) : (
+              <><Bot className="w-4 h-4" />AI 분석 시작</>
+            )}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div ref={scrollRef} className="p-4 space-y-3 max-h-96 overflow-y-auto">
+            {messages.filter(m => m.role !== "system").map((msg, i) => (
+              <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                {msg.role === "assistant" && (
+                  <div className="w-7 h-7 rounded-full bg-cyan-500/20 flex items-center justify-center mr-2 flex-shrink-0 mt-1">
+                    <Bot className="w-4 h-4 text-cyan-400" />
+                  </div>
+                )}
+                <div
+                  className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${
+                    msg.role === "user"
+                      ? "bg-cyan-500/20 text-cyan-100 border border-cyan-500/30"
+                      : "bg-muted/50 border border-border"
+                  }`}
+                >
+                  <div className="whitespace-pre-wrap leading-relaxed">{msg.content}</div>
+                </div>
+              </div>
+            ))}
+            {chatMutation.isPending && (
+              <div className="flex justify-start">
+                <div className="w-7 h-7 rounded-full bg-cyan-500/20 flex items-center justify-center mr-2">
+                  <Bot className="w-4 h-4 text-cyan-400" />
+                </div>
+                <div className="bg-muted/50 border border-border rounded-lg px-3 py-2">
+                  <div className="flex gap-1">
+                    <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
+                    <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
+                    <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="p-3 border-t border-border">
+            {isLimitReached ? (
+              <p className="text-xs text-muted-foreground text-center py-1">
+                대화 횟수 제한({MAX_MESSAGES}회)에 도달했습니다.
+              </p>
+            ) : (
+              <div className="flex gap-2">
+                <Input
+                  value={userInput}
+                  onChange={(e) => setUserInput(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
+                  placeholder={`AI 코치에게 질문하세요... (${MAX_MESSAGES - messageCount}회 남음)`}
+                  className="text-sm"
+                  disabled={chatMutation.isPending}
+                />
+                <button
+                  onClick={handleSend}
+                  disabled={!userInput.trim() || chatMutation.isPending}
+                  className="p-2 rounded-lg bg-cyan-500 hover:bg-cyan-600 text-white transition-colors disabled:opacity-50 flex-shrink-0"
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        </>
       )}
     </div>
   );

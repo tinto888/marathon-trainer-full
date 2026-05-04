@@ -83,3 +83,16 @@
 ## 상대방 비교 기록판
 - [x] 두 사용자 기록 비교 UI (나란히 비교)
 - [x] 주간/월간 통계 비교 차트
+
+## 친구 시스템 & 기록 비교 개선
+- [x] DB: friendships 테이블 추가 (requester, addressee, status: pending/accepted/rejected)
+- [x] 백엔드: 친구 요청/수락/거절/목록 tRPC 프로시저
+- [x] 기록 비교 페이지: 친구 관계인 사용자만 비교 가능하도록 제한
+- [x] 친구 목록 UI (/friends 페이지)
+- [x] 달력형 비교 뷰: 두 사용자 월별 운동 달력 나란히 표시
+
+## AI 운동 분석 코멘트
+- [x] DB: workout_analysis_chats 테이블 (workoutId, messages JSON, messageCount)
+- [x] 백엔드: AI 분석 시작 프로시저 (심박수·페이스·이전 기록 기반 분석)
+- [x] 백엔드: AI 대화 계속하기 프로시저 (20회 제한)
+- [x] 운동 상세 페이지 하단에 AI 분석 채팅 UI 추가

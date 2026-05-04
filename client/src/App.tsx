@@ -15,6 +15,7 @@ import TrainingPlan from "./pages/TrainingPlan";
 import AICoach from "./pages/AICoach";
 import WorkoutDetail from "./pages/WorkoutDetail";
 import Compare from "./pages/Compare";
+import Friends from "./pages/Friends";
 import DashboardLayout from "./components/DashboardLayout";
 import { useAuth } from "./_core/hooks/useAuth";
 
@@ -72,10 +73,24 @@ function Router() {
           </AppLayout>
         )}
       </Route>
+      <Route path="/compare/:userId">
+        {() => (
+          <AppLayout>
+            <Compare />
+          </AppLayout>
+        )}
+      </Route>
       <Route path="/compare">
         {() => (
           <AppLayout>
             <Compare />
+          </AppLayout>
+        )}
+      </Route>
+      <Route path="/friends">
+        {() => (
+          <AppLayout>
+            <Friends />
           </AppLayout>
         )}
       </Route>
